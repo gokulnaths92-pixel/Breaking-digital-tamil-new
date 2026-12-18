@@ -116,7 +116,7 @@ def img_panel(sp, o):
 
 # ---------------------------------------------------------------- light-leaks (sentence ends only) + zoom
 LEAKS = [out_t(4.22), out_t(19.27), out_t(24.24)]
-ZOOM_END = LEAKS[0]                       # intro zoom-in held until the first sentence end
+ZOOM_END = LEAKS[0]                       # (unused) old zoom-in hold point
 FACE = (540, 560)
 
 # ---------------------------------------------------------------- drawing helpers
@@ -185,7 +185,7 @@ def check(d, cx, cy, r, col=BLUE):
     d.line([(cx - r * .45, cy), (cx - r * .1, cy + r * .38), (cx + r * .5, cy - r * .35)], fill="white", width=max(3, r // 4))
 
 # ---------------------------------------------------------------- cards (one zone: chest, below the chin)
-CARD_CY = 1420          # chin <= ~1000 px at both framings; cards live in 1210..1630
+CARD_CY = 1470          # chin <= ~1000 px at both framings; cards live in 1210..1630
 SFX = []                # (out_time, name, gain_db)
 def sfx(t, name, g=-14): SFX.append((t, name, g))
 
@@ -466,15 +466,23 @@ def leak(frame, amt, seed):
     L = _lk[seed] * amt; f = frame.astype(np.float32) / 255
     return ((1 - (1 - f) * (1 - L)) * 255).astype(np.uint8)
 
+ZOOM_OUT = 0.88
+def framed(fr, z):
+    if z >= 0.999: return fr
+    im = Image.fromarray(fr)
+    bg = im.resize((135, 240), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.BICUBIC)
+    bg = Image.eval(bg, lambda v: int(v * 0.6))
+    sw, sh = int(round(W * z)), int(round(H * z))
+    bg.paste(im.resize((sw, sh), Image.BICUBIC), ((W - sw) // 2, H - sh))
+    return np.asarray(bg)
+
 # ---------------------------------------------------------------- compose one output frame
 def compose(o, src_frame, slot_frames):
+    # framing: open full frame, ease OUT to ZOOM_OUT over 1.2 s, then hold for the whole reel.
+    # Footage sits bottom-centred (headroom above the hair); a blurred, darkened copy fills the edges.
+    z = 1 - (1 - ZOOM_OUT) * ease(o / 1.2)
+    src_frame = framed(src_frame, z)
     fr = src_frame
-    # intro zoom-in 1.00 -> 1.15, held to first sentence end
-    if o < ZOOM_END:
-        z = 1 + 0.15 * (1 - (1 - min(o / 1.2, 1)) ** 3)
-        im = Image.fromarray(fr); cw, ch = W / z, H / z
-        x0 = FACE[0] - FACE[0] / z; y0 = FACE[1] - FACE[1] / z
-        fr = np.asarray(im.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch)))
     img = Image.fromarray(fr).convert("RGBA")
     for c in CARDS:
         r = c.render(o)
@@ -491,11 +499,11 @@ def compose(o, src_frame, slot_frames):
             k = min(int((o - s["oa"]) * FPS), len(frames) - 1); clip = frames[k]
             if s["mode"] == "aroll": ins = (s, clip)
             else:
-                band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
+                band = np.asarray(Image.fromarray(src_frame).crop((0, 230, W, 1190)))
                 f2 = np.vstack([clip, band]).copy(); f2[956:964] = 255; ins = (s, f2)
     for sp in IMG_SPLITS:
         if sp["oa"] <= o < sp["ob"]:
-            band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
+            band = np.asarray(Image.fromarray(src_frame).crop((0, 230, W, 1190)))
             f2 = np.vstack([img_panel(sp, o), band]).copy(); f2[956:964] = 255
             ins = (dict(sp, mode="split"), f2)
     if ins:
