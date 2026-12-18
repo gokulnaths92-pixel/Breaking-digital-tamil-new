@@ -64,7 +64,7 @@ def wt(si, token, nth=1):
     raise KeyError(token)
 
 # ---------------------------------------------------------------- edit: pause trims (order untouched)
-CUTS = [(19.03, 19.51), (23.95, 24.60)]   # long breaths, each hidden under a light-leak
+CUTS = []   # no trims: every sentence and pause plays as recorded
 def out_t(s):
     o = s
     for a, b in CUTS:
@@ -83,19 +83,37 @@ def src_t(o):
 # mode 'split' = clip in the top half, live face below, over his voice
 # cin = in-point (seconds) inside the clip file: set it to the frame where the action starts.
 SLOTS = [
-    dict(file="a1_chitti_instant_answer.mp4", a=wt(0, "udane"),     b=wt(0, "brain") - 0.05, cin=0.0, mode="aroll"),
-    dict(file="a2_lazy.mp4",                 a=wt(0, "brain"),     b=4.07,                  cin=0.0, mode="aroll"),
-    dict(file="a3_trading_floor.mp4",        a=wt(1, "top"),       b=wt(1, "oru"),          cin=0.0, mode="aroll"),
+    dict(file="a1_chitti_instant_answer.mp4", a=wt(0, "udane"),     b=wt(0, "brain"),        cin=0.3, mode="aroll"),
+    dict(file="a2_lazy.mp4",                 a=wt(0, "brain"),     b=4.07,                  cin=0.4, mode="aroll"),
+    dict(file="a3_trading_floor.mp4",        a=wt(1, "top"),       b=wt(1, "oru"),          cin=0.4, mode="aroll"),
     dict(file="a4_free.mp4",                 a=wt(1, "free"),      b=8.76,                  cin=0.0, mode="aroll"),
-    dict(file="a5_classroom.mp4",            a=wt(4, "students"),  b=wt(4, "thirumba"),     cin=0.0, mode="split"),
-    dict(file="a6_kelvi.mp4",                a=wt(4, "thirumba"),  b=wt(4, "avangale"),     cin=0.0, mode="aroll"),
+    dict(file="a5_classroom.mp4",            a=wt(4, "students"),  b=wt(4, "thirumba"),     cin=0.6, mode="split"),
+    dict(file="a6_kelvi.mp4",                a=wt(4, "thirumba"),  b=wt(4, "avangale"),     cin=0.4, mode="aroll"),
 ]
 for s in SLOTS:
     s["path"] = os.path.join(HERE, "memes", s["file"]); s["on"] = os.path.exists(s["path"])
     s["oa"], s["ob"] = out_t(s["a"]), out_t(s["b"])
 
+# still-image half splits (slow push-in), live face below
+IMG_SPLITS = [dict(img="David_-_The_Death_of_Socrates.jpg", a=11.02, b=12.60, focus=(0.56, 0.40), z0=1.0, z1=1.12,
+                   cap="Socrates: teach by asking,", cap2="not by telling")]
+for s_ in IMG_SPLITS: s_["oa"], s_["ob"] = out_t(s_["a"]), out_t(s_["b"])
+_imgs = {}
+def img_panel(sp, o):
+    if sp["img"] not in _imgs: _imgs[sp["img"]] = Image.open(os.path.join(HERE, "images", "dl", sp["img"])).convert("RGB")
+    src = _imgs[sp["img"]]; PH = 960
+    k = (o - sp["oa"]) / max(sp["ob"] - sp["oa"], 1e-3); z = sp["z0"] + (sp["z1"] - sp["z0"]) * k
+    base = max(W / src.width, PH / src.height) * z; cw, ch = W / base, PH / base
+    fx, fy = sp["focus"][0] * src.width, sp["focus"][1] * src.height
+    x0 = min(max(fx - cw / 2, 0), src.width - cw); y0 = min(max(fy - ch / 2, 0), src.height - ch)
+    pan = src.resize((W, PH), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch)).convert("RGBA")
+    d = ImageDraw.Draw(pan)
+    pill(d, (W // 2, 760), sp["cap"], UIX(42), LIME, INK, anchor="c")
+    pill(d, (W // 2, 840), sp["cap2"], UIX(42), INK, (255, 255, 255), anchor="c")
+    return np.asarray(pan.convert("RGB"))
+
 # ---------------------------------------------------------------- light-leaks (sentence ends only) + zoom
-LEAKS = [out_t(4.22), out_t(19.03), out_t(23.95)]
+LEAKS = [out_t(4.22), out_t(19.27), out_t(24.24)]
 ZOOM_END = LEAKS[0]                       # intro zoom-in held until the first sentence end
 FACE = (540, 560)
 
@@ -214,11 +232,26 @@ def c2(im, d, m, t):
         if t >= T_LAUNCH: pill(d, (x + 18, m + 240), "launched on GitHub", UIB(32), INK, (255, 255, 255))
 CARDS.append(Card(4.40, 8.80, 880, 330, c2)); sfx(out_t(T_FREE), "pop", -13); sfx(out_t(T_LAUNCH), "pop", -17)
 
+# Socrates images (Wikimedia Commons): busts as round portraits, David's painting as a split
+IMG = os.path.join(HERE, "images", "dl")
+_av = {}
+def bust(name, size):
+    key = (name, size)
+    if key not in _av:
+        src, box = {"louvre": ("Socrates_Louvre.jpg", (230, 120, 1050, 940)),
+                    "vatican": ("Socrates_Pio-Clementino_Inv314.jpg", (180, 60, 1100, 980))}[name]
+        im = Image.open(os.path.join(IMG, src)).convert("RGB").crop(box).resize((size, size), Image.LANCZOS)
+        mk = Image.new("L", (size, size), 0); ImageDraw.Draw(mk).ellipse((0, 0, size - 1, size - 1), fill=255)
+        out = Image.new("RGBA", (size + 12, size + 12), (0, 0, 0, 0)); ImageDraw.Draw(out).ellipse((0, 0, size + 11, size + 11), fill=INK + (255,))
+        out.paste(im, (6, 6), mk); _av[key] = out
+    return _av[key]
+
 # C3 title
 T_SOC = wt(2, "Socratic")
 def c3(im, d, m, t):
-    serif_title(d, m + 450, m + 70, "Socratic Tutor", 86)
-    d.text((m + 450, m + 216), "an AI skill by Jane Street", font=SERIF_I(36), fill=GREY, anchor="mt")
+    b = bust("vatican", 210); im.alpha_composite(b, (m + 34, m + 34))
+    serif_title(d, m + 590, m + 78, "Socratic Tutor", 64)
+    d.text((m + 590, m + 196), "an AI skill by Jane Street", font=SERIF_I(34), fill=GREY, anchor="mt")
 CARDS.append(Card(T_SOC - 0.1, 10.90, 900, 290, c3, fill=PAPER)); sfx(out_t(T_SOC - 0.1), "whoosh", -20)
 
 # C4 Socrates' way
@@ -227,7 +260,7 @@ def c4(im, d, m, t):
     d.text((m + 270, m + 70), "Socrates' way", font=SERIF(58), fill=INK)
     d.text((m + 272, m + 160), "teach by asking,", font=UI(36), fill=GREY)
     d.text((m + 272, m + 205), "not by telling", font=UIB(36), fill=INK)
-CARDS.append(Card(11.05, 12.62, 860, 290, c4))
+# (Socrates' way is now the painting split below)
 
 # C5 the method: no direct answer -> question, question -> student thinks
 T_NO, T_Q1, T_Q2, T_Q3, T_YOS = wt(4, "kodukkama"), wt(4, "thirumba"), wt(4, "thirumba", 2), wt(4, "questions"), wt(4, "yosikka")
@@ -254,9 +287,13 @@ sfx(out_t(T_YOS), "pop", -14)
 
 # C6 same thing, as a skill
 def c6(im, d, m, t):
-    serif_title(d, m + 410, m + 55, "Socratic Tutor", 60)
-    d.text((m + 410, m + 170), "does exactly this, inside your AI", font=UI(34), fill=GREY, anchor="mt")
-CARDS.append(Card(19.66, 21.70, 820, 250, c6, fill=PAPER))
+    im.alpha_composite(bust("louvre", 170), (m + 40, m + 40))
+    d.text((m + 125, m + 226), "Socrates", font=SERIF_I(30), fill=GREY, anchor="mt")
+    d.text((m + 290, m + 125), "=", font=SERIF(90), fill=INK, anchor="mm")
+    serif_title(d, m + 590, m + 72, "Socratic Tutor", 54)
+    d.text((m + 590, m + 172), "the same method,", font=UI(32), fill=GREY, anchor="mt")
+    d.text((m + 590, m + 212), "inside your AI", font=UIB(32), fill=INK, anchor="mt")
+CARDS.append(Card(19.66, 21.70, 900, 280, c6, fill=PAPER))
 
 # C7 Claude: call the skill, ask "Teach me about LLM"
 T_CALL, T_TEACH = wt(6, "skill-a"), wt(6, "Teach")
@@ -307,7 +344,7 @@ sfx(out_t(T_LEVEL), "pop", -14)
 # C9 explained at my level
 T_ETHA = wt(8, "etha")
 def c9(im, d, m, t):
-    d.text((m + 44, m + 34), "Socratic Tutor", font=UIB(28), fill=GREY)
+    im.alpha_composite(bust("louvre", 44), (m + 40, m + 24)); d.text((m + 104, m + 34), "Socratic Tutor", font=UIB(28), fill=GREY)
     s = typed("Think of tokens like Lego bricks.\nThe model snaps them together ...", out_t(30.99) and 31.10, t, 0.9)
     rr(d, (m + 40, m + 90, m + 800, m + 220), 28, (238, 238, 242)); d.multiline_text((m + 66, m + 110), s, font=UI(33), fill=INK, spacing=10)
     if t >= T_ETHA:
@@ -384,6 +421,7 @@ CARDS.append(Card(43.61, SRC_END + 1, 880, 350, c12)); sfx(out_t(T_FOL + 0.35), 
 
 # hook flash + leaks
 sfx(0.0, "camera_flash", -20)
+for s_ in IMG_SPLITS: sfx(s_["oa"], "whoosh", -22)
 for lt in LEAKS: sfx(lt, "whoosh", -19)
 
 # ---------------------------------------------------------------- frame sources
@@ -449,6 +487,10 @@ def compose(o, src_frame, slot_frames):
                 band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
                 fr = np.vstack([clip, band]).copy()
                 fr[956:964] = 255
+    for sp in IMG_SPLITS:
+        if sp["oa"] <= o < sp["ob"]:
+            band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
+            fr = np.vstack([img_panel(sp, o), band]).copy(); fr[956:964] = 255
     # opening camera flash, half strength
     if o < 0.24:
         a = 0.5 * (1 - o / 0.24); fr = (fr * (1 - a) + 255 * a).astype(np.uint8)
