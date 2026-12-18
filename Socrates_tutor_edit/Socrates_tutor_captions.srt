@@ -1,0 +1,107 @@
+1
+00:00:00,100 --> 00:00:01,688
+Ippo ellam AI kitta questions ketta,
+
+2
+00:00:01,688 --> 00:00:02,747
+udane answer koduthu
+
+3
+00:00:02,747 --> 00:00:04,070
+namma brain-a lazy aakkiruthu.
+
+4
+00:00:04,380 --> 00:00:06,570
+Itha solve panna, world-oda top trading firm
+
+5
+00:00:06,570 --> 00:00:07,749
+Jane Street oru FREE skill
+
+6
+00:00:07,749 --> 00:00:08,760
+launch pannirukkanga.
+
+7
+00:00:09,130 --> 00:00:10,640
+Athoda peru: Socratic Tutor.
+
+8
+00:00:11,080 --> 00:00:12,600
+Socrates-oda teaching style konjam different.
+
+9
+00:00:12,600 --> 00:00:14,583
+Students-kku answer direct-a kodukkama,
+
+10
+00:00:14,583 --> 00:00:16,236
+thirumba thirumba questions kettu,
+
+11
+00:00:16,236 --> 00:00:17,723
+avangale yosikka vechu
+
+12
+00:00:17,723 --> 00:00:18,880
+answer vara vaippaaru.
+
+13
+00:00:19,180 --> 00:00:21,170
+Ithe thaan intha skill-um pannum.
+
+14
+00:00:21,350 --> 00:00:22,297
+Claude-la intha skill-a call panni,
+
+15
+00:00:22,297 --> 00:00:23,150
+"Teach me about LLM"-nu ketten.
+
+16
+00:00:23,720 --> 00:00:26,034
+Periya topic-a sub-topics-a pirichu,
+
+17
+00:00:26,034 --> 00:00:27,384
+different questions kettu,
+
+18
+00:00:27,384 --> 00:00:29,120
+en level-a purinjukkuchu.
+
+19
+00:00:29,860 --> 00:00:31,806
+Athu vechu, enakku etha maari
+
+20
+00:00:31,806 --> 00:00:32,690
+puriya vechuchu.
+
+21
+00:00:33,100 --> 00:00:35,212
+Ovvoru level-layum scorecard koduthu,
+
+22
+00:00:35,212 --> 00:00:37,500
+namma-a improve pannikitte irukkum.
+
+23
+00:00:37,790 --> 00:00:39,167
+GitHub repo venumna
+
+24
+00:00:39,167 --> 00:00:40,740
+comment-la "skill"-nu podunga,
+
+25
+00:00:40,740 --> 00:00:41,920
+direct-a DM panren.
+
+26
+00:00:42,480 --> 00:00:44,167
+Ithu maari useful AI tricks-ku
+
+27
+00:00:44,167 --> 00:00:45,700
+intha page-a follow pannunga.

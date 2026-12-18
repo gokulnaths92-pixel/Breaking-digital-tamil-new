@@ -1,0 +1,9 @@
+Socrates_tutor_edit/*.mp4
+Socrates_tutor_edit/build/raw.mp4
+Socrates_tutor_edit/build/*.wav
+Socrates_tutor_edit/build/*.npy
+Socrates_tutor_edit/build/*.json
+Socrates_tutor_edit/build/sfx_gen/
+Socrates_tutor_edit/build/transcribe.py
+Socrates_tutor_edit/frames/
+__pycache__/
