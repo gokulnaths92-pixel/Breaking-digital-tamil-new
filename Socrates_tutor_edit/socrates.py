@@ -98,6 +98,8 @@ for s in SLOTS:
 IMG_SPLITS = [dict(img="David_-_The_Death_of_Socrates.jpg", a=11.02, b=12.60, focus=(0.56, 0.40), z0=1.0, z1=1.12,
                    cap="Socrates: teach by asking,", cap2="not by telling")]
 for s_ in IMG_SPLITS: s_["oa"], s_["ob"] = out_t(s_["a"]), out_t(s_["b"])
+_ins = [s_ for s_ in SLOTS if s_["on"]] + IMG_SPLITS
+INSERT_STARTS = [s_["oa"] for s_ in _ins]; INSERT_ENDS = [s_["ob"] for s_ in _ins]
 _imgs = {}
 def img_panel(sp, o):
     if sp["img"] not in _imgs: _imgs[sp["img"]] = Image.open(os.path.join(HERE, "images", "dl", sp["img"])).convert("RGB")
@@ -478,19 +480,42 @@ def compose(o, src_frame, slot_frames):
         r = c.render(o)
         if r: img.alpha_composite(r[0], r[1])
     fr = np.asarray(img.convert("RGB")).copy()
-    # A-roll / split slots
+    # A-roll / split inserts with minimal transitions:
+    #   from the speaker into a clip  -> 0.16 s dissolve + gentle 1.06 -> 1.00 scale settle (A-roll)
+    #                                   or a 0.28 s sideways soft-edge wipe (half split)
+    #   back to the speaker           -> 0.12 s dissolve
+    #   clip straight into clip       -> hard cut on the word
+    ins = None
     for s, frames in slot_frames:
         if s["oa"] <= o < s["ob"] and frames:
             k = min(int((o - s["oa"]) * FPS), len(frames) - 1); clip = frames[k]
-            if s["mode"] == "aroll": fr = clip.copy()
+            if s["mode"] == "aroll": ins = (s, clip)
             else:
                 band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
-                fr = np.vstack([clip, band]).copy()
-                fr[956:964] = 255
+                f2 = np.vstack([clip, band]).copy(); f2[956:964] = 255; ins = (s, f2)
     for sp in IMG_SPLITS:
         if sp["oa"] <= o < sp["ob"]:
             band = np.asarray(Image.fromarray(src_frame).crop((0, 100, W, 1060)))
-            fr = np.vstack([img_panel(sp, o), band]).copy(); fr[956:964] = 255
+            f2 = np.vstack([img_panel(sp, o), band]).copy(); f2[956:964] = 255
+            ins = (dict(sp, mode="split"), f2)
+    if ins:
+        s, f2 = ins; t_in = o - s["oa"]; t_out = s["ob"] - o
+        cin = not any(abs(e - s["oa"]) < 0.02 for e in INSERT_ENDS)
+        cout = not any(abs(st - s["ob"]) < 0.02 for st in INSERT_STARTS)
+        if s["mode"] == "aroll" and cin and t_in < 0.3:
+            z = 1 + 0.06 * (1 - ease(t_in / 0.3)); cw, ch = W / z, H / z
+            f2 = np.asarray(Image.fromarray(f2).resize((W, H), Image.BICUBIC, box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2)))
+        alpha = 1.0
+        if cout and t_out < 0.12: alpha = t_out / 0.12
+        if cin and s["mode"] == "aroll" and t_in < 0.16: alpha = min(alpha, t_in / 0.16)
+        if cin and s["mode"] != "aroll" and t_in < 0.28:
+            edge = ease(t_in / 0.28) * (W + 160) - 80
+            m = np.clip((edge - np.arange(W)) / 80 + 0.5, 0, 1)[None, :, None] * alpha
+            fr = (f2 * m + fr * (1 - m)).astype(np.uint8)
+        elif alpha < 1:
+            fr = (f2 * alpha + fr * (1 - alpha)).astype(np.uint8)
+        else:
+            fr = f2
     # opening camera flash, half strength
     if o < 0.24:
         a = 0.5 * (1 - o / 0.24); fr = (fr * (1 - a) + 255 * a).astype(np.uint8)
