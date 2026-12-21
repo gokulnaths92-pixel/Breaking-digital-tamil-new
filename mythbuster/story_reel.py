@@ -100,9 +100,9 @@ def prop_foley(pr, visible):
     if typ == "crumbs":
         return [(t0, foley_fx.crumbs_scatter())]
     if typ == "jewels":
-        out = [(t0, foley_fx.coins_drop())]
+        out = [(t0, foley_fx.coins_drop() * 0.4)]
         if pr.get("drift"):
-            out.append((t0, foley_fx.jewels_slide(max(0.5, visible))))
+            out.append((t0, foley_fx.jewels_slide(max(0.5, visible)) * 0.35))
         return out
     if typ in ("scorpion", "centipede"):
         return [(t0, foley_fx.skitter(1.6 if typ == "centipede" else 1.2, seed=len(typ)))]
@@ -281,10 +281,8 @@ def main():
             if at >= 0:
                 visible = min(pr.get("_until", t), t) - pr["_t"]
                 foley.extend(prop_foley(pr, visible))
-        amb = {"home_night": foley_fx.crickets, "dark": foley_fx.crickets, "floor": foley_fx.crickets,
-               "home": foley_fx.room_tone, "kitchen": foley_fx.room_tone}.get(sc["bg"])
-        if amb:
-            foley.append((start, amb(t - start, seed=si) if amb is foley_fx.crickets else amb(t - start)))
+        if sc["bg"] != "outro":  # quiet room tone only (no crickets)
+            foley.append((start, foley_fx.room_tone(t - start)))
         if sc.get("reason"):
             sfx.append((start + 0.1, pop_sfx(0.2)))
         print(f"  scene {si + 1}: {t - start:.1f}s")
