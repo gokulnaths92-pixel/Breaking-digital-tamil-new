@@ -1,0 +1,637 @@
+"""Flat vector-style illustrations drawn with Pillow (supersampled for smooth edges)."""
+import math
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT_DIR = os.path.join(ROOT, "assets", "fonts")
+W, H = 1080, 1920
+FLOOR = 1300          # y where the wall meets the floor in room scenes
+SS = 2                # supersampling factor
+
+ORANGE = (249, 115, 22)
+TEAL = (22, 101, 92)
+TEAL_BG = (19, 115, 108)
+YELLOW = (255, 210, 63)
+WHITE = (255, 255, 255)
+INK = (30, 34, 48)
+RED = (226, 54, 54)
+SKIN = (122, 74, 46)
+SKIN_D = (98, 58, 36)
+MAROON = (138, 38, 66)
+GOLD = (226, 166, 38)
+GREEN = (24, 120, 96)
+GREY_HAIR = (205, 205, 212)
+TERRACOTTA = (182, 78, 44)
+
+
+_FONTS = {}
+
+
+def font(weight, size, latin=False):
+    """Noto Sans Tamil for Tamil text, Poppins for pure Latin text (Noto Tamil has no Latin letters)."""
+    key = (weight, size, latin)
+    if key not in _FONTS:
+        name = f"Poppins-{'Bold' if weight == 'SemiBold' else weight}.ttf" if latin else f"NotoSansTamil-{weight}.ttf"
+        _FONTS[key] = ImageFont.truetype(os.path.join(FONT_DIR, name), size, layout_engine=ImageFont.Layout.RAQM)
+    return _FONTS[key]
+
+
+def is_latin(s):
+    return not any("\u0b80" <= ch <= "\u0bff" for ch in s) and any(ch.isalpha() for ch in s)
+
+
+class Pen:
+    """Draw in 1x coordinates on a supersampled canvas; .img() returns the 1x RGBA image."""
+
+    def __init__(self, w, h, fill=(0, 0, 0, 0)):
+        self.w, self.h = w, h
+        self.im = Image.new("RGBA", (w * SS, h * SS), fill)
+        self.d = ImageDraw.Draw(self.im)
+
+    @staticmethod
+    def _p(pts):
+        return [(x * SS, y * SS) for x, y in pts]
+
+    def ellipse(self, box, fill=None, outline=None, width=1):
+        x0, y0, x1, y1 = box
+        self.d.ellipse([x0 * SS, y0 * SS, x1 * SS, y1 * SS], fill=fill, outline=outline, width=width * SS)
+
+    def circle(self, cx, cy, r, **kw):
+        self.ellipse((cx - r, cy - r, cx + r, cy + r), **kw)
+
+    def rect(self, box, fill=None, outline=None, width=1, r=0):
+        x0, y0, x1, y1 = box
+        b = [x0 * SS, y0 * SS, x1 * SS, y1 * SS]
+        if r:
+            self.d.rounded_rectangle(b, r * SS, fill=fill, outline=outline, width=width * SS)
+        else:
+            self.d.rectangle(b, fill=fill, outline=outline, width=width * SS)
+
+    def poly(self, pts, fill=None, outline=None, width=1):
+        self.d.polygon(self._p(pts), fill=fill, outline=outline, width=width * SS)
+
+    def line(self, pts, fill, width, curve=True):
+        self.d.line(self._p(pts), fill=fill, width=int(width * SS), joint="curve" if curve else None)
+        for x, y in (pts[0], pts[-1]):  # round caps
+            self.circle(x, y, width / 2, fill=fill)
+
+    def arc(self, box, start, end, fill, width):
+        x0, y0, x1, y1 = box
+        self.d.arc([x0 * SS, y0 * SS, x1 * SS, y1 * SS], start, end, fill=fill, width=int(width * SS))
+
+    def text(self, xy, s, fnt_w, size, fill, anchor="mm", stroke=0, stroke_fill=None):
+        self.d.text((xy[0] * SS, xy[1] * SS), s, font=font(fnt_w, size * SS, is_latin(s)), fill=fill, anchor=anchor,
+                    stroke_width=stroke * SS, stroke_fill=stroke_fill)
+
+    def textlen(self, s, fnt_w, size):
+        return self.d.textlength(s, font=font(fnt_w, size * SS, is_latin(s))) / SS
+
+    def img(self):
+        return self.im.resize((self.w, self.h), Image.LANCZOS)
+
+
+# --------------------------------------------------------------------- rich text
+def parse_marked(s):
+    """'இது {நம்ம} முன்னோர்கள்' -> [(word, highlighted)]"""
+    import re
+    s = re.sub(r"\{([^}]*)\}([^\s{]+)", r"{\1\2}", s)  # "{என்ன தப்பு}னு" -> "{என்ன தப்புனு}"
+    out, hl = [], False
+    for tok in s.replace("{", " { ").replace("}", " } ").split():
+        if tok == "{":
+            hl = True
+        elif tok == "}":
+            hl = False
+        elif out and all(not ch.isalnum() and not ("\u0b80" <= ch <= "\u0bff") for ch in tok):
+            out[-1] = (out[-1][0] + tok, out[-1][1])  # stray punctuation sticks to the word before
+        else:
+            out.append((tok, hl))
+    return out
+
+
+def rich_lines(pen, words, weight, size, max_w):
+    lines, cur = [], []
+    for w in words:
+        trial = " ".join(x for x, _ in cur + [w])
+        if cur and pen.textlen(trial, weight, size) > max_w:
+            lines.append(cur)
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def draw_rich(pen, cx, cy, words, weight, size, max_w, color, hl_color, line_h=1.3, stroke=0,
+              stroke_fill=None):
+    lines = rich_lines(pen, words, weight, size, max_w)
+    lh = size * line_h
+    y = cy - (len(lines) - 1) * lh / 2
+    sp = pen.textlen(" ", weight, size)
+    for ln in lines:
+        widths = [pen.textlen(w, weight, size) for w, _ in ln]
+        x = cx - (sum(widths) + sp * (len(ln) - 1)) / 2
+        for (w, hl), ww in zip(ln, widths):
+            pen.text((x, y), w, weight, size, hl_color if hl else color, anchor="lm", stroke=stroke,
+                     stroke_fill=stroke_fill)
+            x += ww + sp
+        y += lh
+    return len(lines)
+
+
+# --------------------------------------------------------------------- characters
+def _face(p, cx, cy, r, glasses=False):
+    p.circle(cx - r * .32, cy + r * .05, r * .07, fill=INK)
+    p.circle(cx + r * .32, cy + r * .05, r * .07, fill=INK)
+    if glasses:
+        for dx in (-.32, .32):
+            p.circle(cx + r * dx, cy + r * .05, r * .26, outline=(60, 50, 50), width=3)
+        p.line([(cx - r * .06, cy + r * .05), (cx + r * .06, cy + r * .05)], (60, 50, 50), 3)
+    p.arc((cx - r * .3, cy + r * .2, cx + r * .3, cy + r * .6), 20, 160, (70, 30, 25), 4)
+
+
+def _arm(p, shoulder, hand, color, sleeve=None, sleeve_len=0.35):
+    p.line([shoulder, hand], SKIN, 26)
+    p.circle(hand[0], hand[1], 17, fill=SKIN)
+    if sleeve:
+        sx = shoulder[0] + (hand[0] - shoulder[0]) * sleeve_len
+        sy = shoulder[1] + (hand[1] - shoulder[1]) * sleeve_len
+        p.line([shoulder, (sx, sy)], sleeve, 34)
+
+
+def patti(pose="stand"):
+    p = Pen(420, 800)
+    cx = 210
+    # arms behind body
+    if pose == "point":
+        _arm(p, (285, 250), (395, 170), SKIN, GREEN, .25)
+    else:
+        _arm(p, (285, 250), (330, 470), SKIN, GREEN, .25)
+    _arm(p, (135, 250), (95, 470), SKIN, GREEN, .25)
+    # saree skirt
+    p.poly([(140, 380), (280, 380), (310, 770), (110, 770)], fill=MAROON)
+    p.rect((110, 735, 310, 770), fill=GOLD)
+    # blouse / torso
+    p.rect((135, 225, 285, 400), fill=GREEN, r=30)
+    p.rect((150, 330, 270, 400), fill=SKIN)  # midriff
+    p.poly([(140, 380), (280, 380), (282, 410), (138, 410)], fill=MAROON)
+    # pallu across chest
+    p.poly([(240, 225), (285, 235), (180, 600), (140, 585)], fill=MAROON)
+    p.line([(262, 228), (160, 595)], GOLD, 12)
+    # neck + head
+    p.rect((192, 185, 228, 235), fill=SKIN)
+    p.ellipse((140, 60, 280, 175), fill=GREY_HAIR)
+    p.circle(210, 62, 32, fill=GREY_HAIR)
+    p.ellipse((150, 80, 270, 205), fill=SKIN)
+    p.ellipse((150, 70, 270, 120), fill=GREY_HAIR)
+    p.circle(210, 120, 7, fill=RED)
+    _face(p, cx, 148, 58, glasses=True)
+    # feet
+    p.ellipse((140, 762, 200, 785), fill=SKIN_D)
+    p.ellipse((220, 762, 280, 785), fill=SKIN_D)
+    return p.img()
+
+
+def thatha(pose="stand"):
+    p = Pen(420, 800)
+    shirt = (246, 246, 240)
+    if pose == "point":
+        _arm(p, (280, 245), (400, 170), SKIN, shirt, .45)
+    else:
+        _arm(p, (280, 245), (320, 470), SKIN, shirt, .45)
+    _arm(p, (140, 245), (100, 470), SKIN, shirt, .45)
+    # veshti
+    p.poly([(140, 450), (280, 450), (295, 765), (125, 765)], fill=(250, 250, 246))
+    p.line([(210, 470), (205, 765)], (225, 225, 220), 4)
+    p.rect((125, 735, 295, 752), fill=GOLD)
+    # shirt
+    p.rect((135, 220, 285, 470), fill=shirt, r=28)
+    # towel
+    p.poly([(150, 222), (192, 222), (285, 440), (250, 455)], fill=GREEN)
+    # head
+    p.rect((192, 185, 228, 230), fill=SKIN)
+    p.ellipse((148, 75, 272, 205), fill=SKIN)
+    p.ellipse((140, 115, 168, 170), fill=GREY_HAIR)
+    p.ellipse((252, 115, 280, 170), fill=GREY_HAIR)
+    for i in range(3):
+        p.line([(185, 98 + i * 10), (235, 98 + i * 10)], WHITE, 4)
+    p.circle(210, 118, 5, fill=RED)
+    _face(p, 210, 140, 60)
+    p.ellipse((176, 166, 244, 186), fill=WHITE)  # moustache
+    p.ellipse((165, 172, 255, 214), fill=(235, 235, 235))  # beard
+    p.ellipse((190, 176, 230, 192), fill=SKIN)
+    p.ellipse((140, 755, 200, 780), fill=SKIN_D)
+    p.ellipse((220, 755, 280, 780), fill=SKIN_D)
+    return p.img()
+
+
+def boy(holding=None):
+    p = Pen(420, 800)
+    tee, shorts = (251, 128, 36), (30, 110, 150)
+    # legs
+    p.rect((168, 560, 200, 770), fill=SKIN, r=14)
+    p.rect((220, 560, 252, 770), fill=SKIN, r=14)
+    p.rect((150, 470, 270, 600), fill=shorts, r=18)
+    if holding:
+        _arm(p, (270, 330), (300, 420), SKIN, tee, .35)
+    else:
+        _arm(p, (270, 330), (300, 520), SKIN, tee, .3)
+    _arm(p, (150, 330), (120, 520), SKIN, tee, .3)
+    p.rect((145, 310, 275, 500), fill=tee, r=30)
+    p.rect((192, 280, 228, 320), fill=SKIN)
+    p.ellipse((145, 150, 275, 300), fill=SKIN)
+    p.ellipse((140, 140, 280, 220), fill=(28, 24, 26))
+    p.ellipse((140, 160, 170, 230), fill=(28, 24, 26))
+    _face(p, 210, 238, 60)
+    p.ellipse((150, 760, 205, 785), fill=SKIN_D)
+    p.ellipse((215, 760, 270, 785), fill=SKIN_D)
+    img = p.img()
+    if holding:
+        tool = holding(70)
+        img.alpha_composite(tool.rotate(25, expand=True), (300 - 45, 360))
+    return img
+
+
+def baby():
+    p = Pen(360, 260)
+    p.rect((110, 160, 150, 245), fill=SKIN, r=18)   # back arm
+    p.rect((240, 150, 280, 240), fill=SKIN, r=18)   # back leg
+    p.ellipse((90, 90, 300, 200), fill=(255, 220, 90))  # body (yellow onesie)
+    p.rect((70, 170, 110, 245), fill=SKIN, r=18)
+    p.rect((280, 160, 320, 240), fill=SKIN, r=18)
+    p.circle(80, 110, 62, fill=SKIN)
+    p.ellipse((30, 55, 120, 95), fill=(28, 24, 26))
+    _face(p, 70, 115, 45)
+    return p.img()
+
+
+# --------------------------------------------------------------------- props
+def clipper(size=260, crossed=False, card=False):
+    p = Pen(size, size)
+    s = size / 260
+    if card:
+        p.rect((14 * s, 30 * s, 246 * s, 246 * s), fill=(0, 0, 0, 50), r=int(28 * s))
+        p.rect((10 * s, 20 * s, 250 * s, 236 * s), fill=WHITE, r=int(28 * s))
+        p.rect((10 * s, 20 * s, 250 * s, 62 * s), fill=RED, r=int(28 * s))
+        p.rect((10 * s, 44 * s, 250 * s, 62 * s), fill=RED)
+        p.text((130 * s, 41 * s), "இரவு", "Bold", int(26 * s), WHITE)
+        p.circle(70 * s, 20 * s, 8 * s, fill=INK)
+        p.circle(190 * s, 20 * s, 8 * s, fill=INK)
+    metal, dark = (196, 202, 214), (128, 134, 150)
+    p.rect((30 * s, 120 * s, 230 * s, 150 * s), fill=metal, r=int(14 * s))
+    p.poly([(30 * s, 120 * s), (230 * s, 112 * s), (230 * s, 128 * s), (30 * s, 132 * s)], fill=dark)
+    p.rect((30 * s, 150 * s, 230 * s, 178 * s), fill=metal, r=int(14 * s))
+    p.poly([(60 * s, 100 * s), (220 * s, 70 * s), (230 * s, 86 * s), (70 * s, 116 * s)], fill=(160, 166, 180))
+    p.circle(70 * s, 112 * s, 12 * s, fill=dark)
+    p.rect((210 * s, 118 * s, 238 * s, 182 * s), fill=dark, r=int(8 * s))
+    if crossed:
+        cross(p, size)
+    return p.img()
+
+
+def cross(p, size, color=RED, width=None):
+    w = width or size * .07
+    p.line([(size * .12, size * .12), (size * .88, size * .88)], color, w)
+    p.line([(size * .88, size * .12), (size * .12, size * .88)], color, w)
+
+
+def knife(size=300):
+    p = Pen(size, size)
+    s = size / 300
+    p.poly([(40 * s, 170 * s), (200 * s, 110 * s), (270 * s, 95 * s), (215 * s, 150 * s), (60 * s, 195 * s)],
+           fill=(208, 214, 224))
+    p.line([(60 * s, 186 * s), (230 * s, 120 * s)], (240, 244, 250), 4 * s)
+    p.poly([(40 * s, 170 * s), (60 * s, 195 * s), (20 * s, 235 * s), (5 * s, 215 * s)], fill=(120, 72, 36))
+    p.circle(30 * s, 210 * s, 5 * s, fill=(220, 190, 120))
+    return p.img()
+
+
+def lamp(size=300, flame_scale=1.0):
+    """Clay agal vilakku with flame."""
+    p = Pen(size, size)
+    s = size / 300
+    p.ellipse((40 * s, 180 * s, 260 * s, 280 * s), fill=(150, 72, 40))
+    p.ellipse((40 * s, 175 * s, 260 * s, 225 * s), fill=(186, 96, 52))
+    p.ellipse((60 * s, 185 * s, 240 * s, 218 * s), fill=(120, 60, 30))
+    p.poly([(240 * s, 195 * s), (285 * s, 188 * s), (250 * s, 215 * s)], fill=(186, 96, 52))
+    fx, fy = 265 * s, 185 * s
+    fh = 120 * s * flame_scale
+    p.poly([(fx, fy - fh), (fx + 26 * s, fy - fh * .35), (fx + 18 * s, fy), (fx - 18 * s, fy),
+            (fx - 26 * s, fy - fh * .35)], fill=(255, 170, 40))
+    p.ellipse((fx - 26 * s, fy - fh * .55, fx + 26 * s, fy + 6 * s), fill=(255, 170, 40))
+    p.ellipse((fx - 13 * s, fy - fh * .45, fx + 13 * s, fy), fill=(255, 236, 140))
+    return p.img()
+
+
+def plate(size=280):
+    p = Pen(size, int(size * .6))
+    s = size / 280
+    p.ellipse((10 * s, 40 * s, 270 * s, 160 * s), fill=(170, 176, 188))
+    p.ellipse((30 * s, 50 * s, 250 * s, 145 * s), fill=(214, 220, 230))
+    p.ellipse((70 * s, 35 * s, 210 * s, 120 * s), fill=WHITE)
+    for i in range(14):
+        a = i * 2.4
+        p.ellipse((90 * s + 50 * s * math.cos(a) * .9 + 40 * s, 50 * s + 20 * s * math.sin(a) + 20 * s,
+                   90 * s + 50 * s * math.cos(a) * .9 + 52 * s, 50 * s + 20 * s * math.sin(a) + 26 * s),
+                  fill=(236, 236, 228))
+    p.ellipse((170 * s, 80 * s, 230 * s, 125 * s), fill=(232, 176, 50))  # sambar/kootu
+    return p.img()
+
+
+def question(size=300):
+    p = Pen(size, size)
+    p.text((size / 2, size / 2), "?", "ExtraBold", int(size * .9), ORANGE, stroke=10, stroke_fill=WHITE)
+    return p.img()
+
+
+def warning(size=150):
+    p = Pen(size, size)
+    p.poly([(size / 2, 8), (size - 8, size - 14), (8, size - 14)], fill=YELLOW)
+    p.poly([(size / 2, 8), (size - 8, size - 14), (8, size - 14)], outline=INK, width=6)
+    p.text((size / 2, size * .62), "!", "ExtraBold", int(size * .55), INK)
+    return p.img()
+
+
+def nail_bits(size=220):
+    p = Pen(size, size)
+    pts = [(40, 60), (150, 40), (100, 130), (180, 150), (50, 170)]
+    for i, (x, y) in enumerate(pts):
+        a = i * 70
+        p.arc((x - 18, y - 12, x + 18, y + 12), a, a + 160, (250, 238, 220), 6)
+    for x, y in [(80, 30), (195, 95), (20, 120)]:
+        star(p, x, y, 12, YELLOW)
+    return p.img()
+
+
+def star(p, cx, cy, r, fill):
+    pts = []
+    for i in range(8):
+        a = math.pi / 4 * i - math.pi / 2
+        rr = r if i % 2 == 0 else r * .35
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    p.poly(pts, fill=fill)
+
+
+# icons for the round "chip" badges (drawn into a 100x100 box)
+def _icon(name, p, ox, oy):
+    def P(x, y):
+        return (ox + x, oy + y)
+    if name == "shield":
+        p.poly([P(50, 8), P(88, 22), P(82, 62), P(50, 92), P(18, 62), P(12, 22)], fill=(30, 140, 220))
+        p.line([P(32, 50), P(46, 64), P(70, 36)], WHITE, 9)
+    elif name == "clean":
+        star(p, ox + 46, oy + 52, 36, (40, 180, 230))
+        star(p, ox + 78, oy + 22, 14, YELLOW)
+        star(p, ox + 20, oy + 22, 10, YELLOW)
+    elif name == "baby":
+        p.circle(ox + 50, oy + 40, 26, fill=SKIN)
+        p.ellipse((ox + 24, oy + 64, ox + 76, oy + 96), fill=(255, 196, 210))
+        p.circle(ox + 40, oy + 40, 4, fill=INK)
+        p.circle(ox + 60, oy + 40, 4, fill=INK)
+        p.ellipse((ox + 34, oy + 10, ox + 66, oy + 24), fill=(28, 24, 26))
+    elif name == "bulb_x":
+        p.circle(ox + 50, oy + 40, 28, fill=YELLOW)
+        p.rect((ox + 38, oy + 64, ox + 62, oy + 84), fill=(150, 150, 160), r=4)
+        p.line([P(14, 14), P(86, 86)], RED, 9)
+    elif name == "clip_x":
+        p.im.alpha_composite(clipper(100 * SS).resize((90 * SS, 90 * SS)), (int((ox + 5) * SS), int((oy + 5) * SS)))
+        p.line([P(14, 14), P(86, 86)], RED, 9)
+    elif name == "knife":
+        p.im.alpha_composite(knife(96 * SS), (int((ox + 2) * SS), int(oy * SS)))
+    elif name == "eye_x":
+        p.ellipse((ox + 10, oy + 28, ox + 90, oy + 72), fill=WHITE, outline=INK, width=5)
+        p.circle(ox + 50, oy + 50, 16, fill=INK)
+        p.line([P(14, 14), P(86, 86)], RED, 9)
+    elif name == "plate":
+        p.im.alpha_composite(plate(96 * SS), (int((ox + 2) * SS), int((oy + 20) * SS)))
+    elif name == "hand":
+        p.rect((ox + 30, oy + 30, ox + 70, oy + 92), fill=SKIN, r=16)
+        for i, h in enumerate([42, 52, 48, 38]):
+            p.rect((ox + 28 + i * 11, oy + 70 - h - 10, ox + 38 + i * 11, oy + 50), fill=SKIN, r=5)
+        p.circle(ox + 64, oy + 24, 10, fill=RED)
+
+
+def chip(icon, label, size=170):
+    """Round white badge with an icon and a dark label pill underneath (like 'வயல்?')."""
+    lw0 = Pen(10, 10).textlen(label, "Bold", 28) + 70 if label else 0
+    cw = int(max(size + 60, lw0))
+    p = Pen(cw, size + 70)
+    cx = cw / 2
+    p.circle(cx, size / 2 + 6, size / 2, fill=(0, 0, 0, 50))
+    p.circle(cx, size / 2, size / 2, fill=WHITE)
+    _icon(icon, p, cx - 50 * size / 170, size / 2 - 50 * size / 170)
+    if label:
+        lw = p.textlen(label, "Bold", 28) + 30
+        p.rect((cx - lw / 2, size - 6, cx + lw / 2, size + 40), fill=TEAL, r=22)
+        p.text((cx, size + 17), label, "Bold", 28, WHITE)
+    return p.img()
+
+
+def bubble(text, width=520, tail="left"):
+    words = parse_marked(text)
+    probe = Pen(10, 10)
+    n = len(rich_lines(probe, words, "Bold", 40, width - 60))
+    h = 60 + n * 54
+    p = Pen(width, h + 50)
+    p.rect((4, 8, width - 4, h + 8), fill=(0, 0, 0, 40), r=34)
+    p.rect((0, 0, width - 8, h), fill=WHITE, r=34)
+    if tail == "left":
+        p.poly([(90, h - 4), (150, h - 4), (80, h + 46)], fill=WHITE)
+    else:
+        p.poly([(width - 98, h - 4), (width - 158, h - 4), (width - 88, h + 46)], fill=WHITE)
+    draw_rich(p, (width - 8) / 2, h / 2, words, "Bold", 40, width - 60, INK, (230, 90, 20))
+    return p.img()
+
+
+def reason_stamp(n, size=300):
+    p = Pen(size, size)
+    p.circle(size / 2, size / 2, size / 2 - 4, fill=ORANGE)
+    r = size / 2 - 22
+    for i in range(36):
+        a0 = i * 10
+        p.arc((size / 2 - r, size / 2 - r, size / 2 + r, size / 2 + r), a0, a0 + 6, WHITE, 5)
+    p.text((size / 2, size * .3), "காரணம்", "Bold", int(size * .11), WHITE)
+    p.text((size / 2, size * .58), str(n), "ExtraBold", int(size * .42), WHITE)
+    return p.img()
+
+
+def number_badge(n, size=88):
+    p = Pen(size, size)
+    p.circle(size / 2, size / 2, size / 2 - 2, fill=ORANGE)
+    p.circle(size / 2, size / 2, size / 2 - 8, outline=WHITE, width=3)
+    p.text((size / 2, size * .5), str(n), "ExtraBold", int(size * .5), WHITE)
+    return p.img()
+
+
+def brand_tag():
+    p = Pen(460, 70)
+    a = "BREAKING DIGITAL "
+    wa = p.textlen(a, "ExtraBold", 26)
+    wb = p.textlen("TAMIL", "ExtraBold", 26)
+    p.rect((0, 6, wa + wb + 44, 62), fill=(0, 0, 0, 50), r=28)
+    p.rect((0, 0, wa + wb + 44, 56), fill=ORANGE, r=28)
+    p.text((22, 28), a, "ExtraBold", 26, WHITE, anchor="lm")
+    p.text((22 + wa, 28), "TAMIL", "ExtraBold", 26, INK, anchor="lm")
+    return p.img()
+
+
+def topic_pill(text):
+    words = parse_marked(text)
+    p0 = Pen(10, 10)
+    tw = p0.textlen(" ".join(w for w, _ in words), "ExtraBold", 44)
+    w = int(min(980, tw + 90))
+    p = Pen(w, 112)
+    p.rect((0, 8, w, 108), fill=(0, 0, 0, 70), r=20)
+    p.rect((0, 0, w, 100), fill=TEAL, r=20)
+    p.rect((4, 4, w - 4, 96), outline=(255, 255, 255, 230), width=4, r=17)
+    draw_rich(p, w / 2, 50, words, "ExtraBold", 44, w - 60, WHITE, YELLOW)
+    return p.img()
+
+
+def caption(text):
+    words = parse_marked(text)
+    p = Pen(W, 300)
+    draw_rich(p, W / 2, 150, words, "ExtraBold", 74, W - 140, WHITE, YELLOW, line_h=1.22, stroke=9,
+              stroke_fill=(40, 20, 20))
+    return p.img()
+
+
+# --------------------------------------------------------------------- backgrounds
+def _kolam(p, cx, cy, color=(255, 240, 225)):
+    for dy in (-110, 110):
+        for i in range(-3, 4):
+            p.circle(cx + i * 42, cy + dy, 5, fill=color)
+    for k in range(4):
+        a = k * math.pi / 4
+        dx, dy = math.cos(a) * 70, math.sin(a) * 70
+        pts = []
+        for t in np.linspace(0, 2 * math.pi, 40):
+            u, v = math.cos(t) * 78, math.sin(t) * 26
+            pts.append((cx + u * math.cos(a) - v * math.sin(a), cy + u * math.sin(a) + v * math.cos(a)))
+        p.line(pts + [pts[0]], color, 5)
+    p.circle(cx, cy, 16, outline=color, width=5)
+
+
+def _room(p, wall, dado, floor, night=False, door=True, window=True):
+    p.rect((0, 0, W, FLOOR), fill=wall)
+    p.rect((0, FLOOR - 230, W, FLOOR), fill=dado)
+    p.rect((0, FLOOR - 236, W, FLOOR - 224), fill=tuple(max(0, c - 25) for c in dado))
+    p.rect((0, FLOOR, W, H), fill=floor)
+    p.rect((0, FLOOR, W, FLOOR + 14), fill=tuple(max(0, c - 35) for c in floor))
+    if window:
+        p.rect((100, 620, 330, 900), fill=(110, 62, 34))
+        sky = (24, 34, 74) if night else (40, 92, 110)
+        p.rect((116, 636, 314, 884), fill=sky)
+        if night:
+            p.circle(250, 700, 34, fill=(250, 240, 200))
+            p.circle(266, 690, 30, fill=sky)
+            for x, y in [(150, 670), (190, 760), (290, 800), (160, 840)]:
+                star(p, x, y, 8, (250, 240, 200))
+        for i in range(6):
+            p.rect((128 + i * 33, 636, 136 + i * 33, 884), fill=GOLD if not night else (160, 130, 60))
+        p.rect((90, 900, 340, 920), fill=(130, 76, 40))
+    if door:
+        p.rect((560, 440, 860, FLOOR), fill=(96, 52, 26))
+        p.rect((580, 460, 840, FLOOR), fill=(60, 32, 18) if night else (40, 24, 14))
+        p.rect((690, 460, 840, FLOOR), fill=(126, 70, 34))
+        for y in range(520, FLOOR - 40, 120):
+            p.circle(720, y, 5, fill=GOLD)
+            p.circle(810, y, 5, fill=GOLD)
+        for i in range(8):  # mango-leaf thoranam
+            x = 590 + i * 34
+            p.poly([(x, 450), (x + 14, 450), (x + 7, 520)], fill=(60, 150, 70))
+
+
+def bg_home(night=False):
+    p = Pen(W, H)
+    if night:
+        _room(p, (92, 82, 120), (78, 66, 100), (120, 56, 40), night=True)
+    else:
+        _room(p, (246, 226, 190), (235, 205, 160), TERRACOTTA)
+    _kolam(p, W / 2, 1720)
+    return p.img()
+
+
+def bg_dark():
+    p = Pen(W, H)
+    _room(p, (44, 48, 62), (38, 40, 52), (70, 40, 32), night=True, door=False)
+    _kolam(p, W / 2, 1720, (200, 170, 150))
+    return p.img()
+
+
+def bg_kitchen():
+    p = Pen(W, H)
+    _room(p, (240, 220, 178), (226, 196, 150), TERRACOTTA, door=False, window=False)
+    p.rect((80, 560, 1000, 584), fill=(120, 66, 34))  # shelf
+    for i, (x, c) in enumerate([(160, (196, 110, 50)), (300, (200, 204, 214)), (440, (176, 90, 40)),
+                                (640, (200, 204, 214)), (800, (196, 110, 50)), (920, (176, 90, 40))]):
+        r = 52 if i % 2 == 0 else 42
+        p.ellipse((x - r, 560 - r * 1.7, x + r, 560), fill=c)
+        p.rect((x - r * .45, 560 - r * 1.9, x + r * .45, 560 - r * 1.5), fill=c)
+    p.rect((60, 1060, 1020, FLOOR), fill=(130, 80, 50))  # low wooden plank
+    _kolam(p, W / 2, 1720)
+    return p.img()
+
+
+def bg_floor():
+    """Lower horizon so the mat, plate and crawling baby sit on the floor."""
+    p = Pen(W, H)
+    p.rect((0, 0, W, 760), fill=(92, 82, 120))
+    p.rect((0, 560, W, 760), fill=(78, 66, 100))
+    p.rect((0, 760, W, H), fill=(140, 62, 40))
+    p.rect((0, 760, W, 772), fill=(110, 48, 30))
+    p.poly([(140, 840), (940, 840), (1040, 1220), (40, 1220)], fill=(214, 182, 110))  # mat
+    for i in range(1, 9):
+        y = 840 + i * 42
+        k = (y - 840) / 380
+        p.line([(140 - 100 * k, y), (940 + 100 * k, y)], (190, 156, 90), 4)
+    p.rect((0, 1300, W, H), fill=(140, 62, 40))
+    _kolam(p, W / 2, 1720)
+    return p.img()
+
+
+def bg_outro():
+    p = Pen(W, H, fill=TEAL_BG + (255,))
+    for y in range(40, H, 46):
+        for x in range(20, W, 46):
+            p.circle(x, y, 2.4, fill=(60, 150, 142))
+    return p.img()
+
+
+BACKGROUNDS = {"home": lambda: bg_home(False), "home_night": lambda: bg_home(True), "dark": bg_dark,
+               "kitchen": bg_kitchen, "floor": bg_floor, "outro": bg_outro}
+
+
+def outro_card():
+    p = Pen(W, 900)
+    p.circle(W / 2, 260, 230, fill=(0, 0, 0, 40))
+    p.circle(W / 2, 250, 230, fill=ORANGE)
+    p.poly([(600, 90), (440, 290), (530, 290), (470, 420), (650, 210), (555, 210), (610, 90)], fill=YELLOW)
+    p.text((W / 2, 580), "BREAKING DIGITAL", "ExtraBold", 92, WHITE)
+    p.text((W / 2, 690), "TAMIL", "ExtraBold", 92, YELLOW)
+    p.rect((W / 2 - 150, 780, W / 2 + 150, 870), fill=WHITE, r=45)
+    p.text((W / 2, 825), "+ Follow", "ExtraBold", 44, TEAL)
+    return p.img()
+
+
+def glow(radius, color=(255, 190, 90), strength=0.7):
+    s = radius * 2
+    y, x = np.mgrid[0:s, 0:s]
+    d = np.sqrt((x - radius) ** 2 + (y - radius) ** 2) / radius
+    a = np.clip(1 - d, 0, 1) ** 2 * 255 * strength
+    arr = np.zeros((s, s, 4), np.uint8)
+    arr[..., :3] = color
+    arr[..., 3] = a.astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
+
+
+def vignette(strength=0.75):
+    y, x = np.mgrid[0:H, 0:W]
+    d = np.sqrt(((x - W / 2) / (W * .6)) ** 2 + ((y - 900) / (H * .45)) ** 2)
+    a = np.clip(d, 0, 1) ** 1.5 * 255 * strength
+    arr = np.zeros((H, W, 4), np.uint8)
+    arr[..., 3] = a.astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")

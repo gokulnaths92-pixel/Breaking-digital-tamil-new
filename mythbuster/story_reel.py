@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Illustrated Tamil "why did elders say this?" reel (story explainer style).
+
+    python3 mythbuster/story_reel.py mythbuster/stories/nail_cutting_night.json [--out output/x.mp4]
+    python3 mythbuster/story_reel.py <story.json> --stills    # just a few preview frames
+
+Voiceover is generated with Sarvam AI text-to-speech (cached in output/tts_cache).
+"""
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import wave
+
+import numpy as np
+from PIL import Image
+
+import art
+from make_video import SR, music_bed, tts, whoosh
+
+ROOT = art.ROOT
+W, H, FPS = art.W, art.H, 30
+LINE_GAP, SCENE_PAD = 0.12, 0.35
+
+
+def plain(s):
+    return s.replace("{", "").replace("}", "")
+
+
+def chunks(text, max_chars=17, max_words=3):
+    """Split marked text into caption chunks, keeping {highlight} groups intact."""
+    words = art.parse_marked(text)
+    out, cur = [], []
+    for w in words:
+        n = sum(len(x) for x, _ in cur + [w])
+        same_group = cur and w[1] and cur[-1][1] and n <= max_chars + 8
+        if cur and (n > max_chars or len(cur) >= max_words) and not same_group:
+            out.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        out.append(cur)
+    res = []
+    for c in out:
+        s, open_ = [], False
+        for x, hl in c:
+            if hl and not open_:
+                s.append("{" + x)
+                open_ = True
+            elif hl:
+                s.append(x)
+            else:
+                if open_:
+                    s[-1] += "}"
+                    open_ = False
+                s.append(x)
+        if open_:
+            s[-1] += "}"
+        res.append(" ".join(s))
+    return res
+
+
+def pop_sfx(dur=0.12):
+    t = np.arange(int(SR * dur)) / SR
+    f = 500 + 900 * t / dur
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30) * 0.35).astype(np.float32)
+
+
+def back_out(p):
+    p = min(max(p, 0), 1)
+    c = 1.9
+    return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2
+
+
+def ease(p):
+    p = min(max(p, 0), 1)
+    return 1 - (1 - p) ** 3
+
+
+def scaled(img, s, cache={}):
+    if abs(s - 1) < 0.01:
+        return img
+    key = (id(img), round(s, 2))
+    if key not in cache:
+        cache[key] = img.resize((max(1, int(img.width * s)), max(1, int(img.height * s))), Image.BILINEAR)
+    return cache[key]
+
+
+def put(frame, img, cx, cy, s=1.0, alpha=1.0):
+    if s <= 0.02 or alpha <= 0:
+        return
+    im = scaled(img, s)
+    if alpha < 1:
+        im = im.copy()
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
+    frame.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
+
+
+def make_prop(pr):
+    t = pr["type"]
+    if t == "clipper":
+        return art.clipper(pr.get("size", 260), crossed=pr.get("crossed", False), card=pr.get("card", False))
+    if t == "cross":
+        p = art.Pen(pr.get("size", 260), pr.get("size", 260))
+        art.cross(p, pr.get("size", 260))
+        return p.img()
+    if t == "question":
+        return art.question(pr.get("size", 300))
+    if t == "bubble":
+        return art.bubble(pr["text"], pr.get("width", 560), pr.get("tail", "left"))
+    if t == "chip":
+        return art.chip(pr["icon"], pr.get("label"), pr.get("size", 170))
+    if t == "knife":
+        return art.knife(pr.get("size", 300))
+    if t == "warning":
+        return art.warning(pr.get("size", 150))
+    if t == "plate":
+        return art.plate(pr.get("size", 280))
+    if t == "baby":
+        return art.baby()
+    if t == "nail_bits":
+        return art.nail_bits(pr.get("size", 220))
+    if t == "lamp":
+        return [art.lamp(pr.get("size", 300), f) for f in (0.9, 1.0, 1.1, 0.95)]
+    raise ValueError("unknown prop " + t)
+
+
+def make_char(c):
+    who = c["who"]
+    if who == "patti":
+        return art.patti(c.get("pose", "stand"))
+    if who == "thatha":
+        return art.thatha(c.get("pose", "stand"))
+    if who == "boy":
+        holding = (lambda s: art.clipper(s)) if c.get("holding") == "clipper" else None
+        return art.boy(holding)
+    raise ValueError("unknown character " + who)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("story")
+    ap.add_argument("--out")
+    ap.add_argument("--stills", action="store_true", help="write preview PNGs instead of a video")
+    args = ap.parse_args()
+    story = json.load(open(args.story, encoding="utf-8"))
+    name = os.path.splitext(os.path.basename(args.story))[0]
+    out = args.out or os.path.join(ROOT, "output", name + ".mp4")
+    cache = os.path.join(ROOT, "output", "tts_cache")
+    os.makedirs(cache, exist_ok=True)
+    voice = story["voice"]
+
+    # ------------------------------------------------ timeline
+    print("Voiceover (Sarvam)...")
+    t = 0.0
+    voice_clips, sfx = [], []
+    scenes = []
+    for si, sc in enumerate(story["scenes"]):
+        start = t
+        t += 0.15
+        lines = []
+        for ln in sc["lines"]:
+            ln = {"text": ln} if isinstance(ln, str) else ln
+            pcm = tts(plain(ln["text"]), voice, cache)
+            d = len(pcm) / SR
+            voice_clips.append((t, pcm))
+            caps = []
+            if ln.get("caption", True):
+                cs = chunks(ln["text"])
+                weights = [len(plain(c)) + 2 for c in cs]
+                acc = t
+                for c, wgt in zip(cs, weights):
+                    cd = d * wgt / sum(weights)
+                    caps.append((acc, acc + cd, c))
+                    acc += cd
+            lines.append(dict(start=t, end=t + d, caps=caps))
+            t += d + LINE_GAP
+        t += SCENE_PAD
+        scenes.append(dict(spec=sc, start=start, end=t, lines=lines))
+        sfx.append((start, whoosh(0.35)))
+        for pr in sc.get("props", []):
+            at = pr.get("at", 0)
+            if at >= 0:
+                li, frac = int(at), at - int(at)
+                L = lines[min(li, len(lines) - 1)]
+                pr["_t"] = L["start"] + frac * (L["end"] - L["start"])
+                sfx.append((pr["_t"], pop_sfx()))
+            else:
+                pr["_t"] = start - 1
+            if "until" in pr:
+                pr["_until"] = lines[pr["until"]]["start"]
+        if sc.get("reason"):
+            sfx.append((start + 0.1, pop_sfx(0.2)))
+        print(f"  scene {si + 1}: {t - start:.1f}s")
+    total = t + 0.4
+
+    # ------------------------------------------------ audio mix
+    ns = int(total * SR) + SR
+    vo = np.zeros(ns, np.float32)
+    for st, pcm in voice_clips:
+        a = int(st * SR)
+        vo[a:a + len(pcm)] += pcm
+    fx = np.zeros(ns, np.float32)
+    for st, pcm in sfx:
+        a = int(st * SR)
+        fx[a:a + len(pcm)] += pcm[:ns - a]
+    bed = music_bed(ns)
+    env = np.convolve(np.abs(vo), np.ones(SR // 10) / (SR // 10), mode="same")
+    duck = 1 - 0.6 * np.clip(env * 25, 0, 1)
+    tt = np.arange(ns) / SR
+    fade = np.clip(np.minimum(tt / 0.8, (total - tt) / 1.2), 0, 1)
+    mix = vo + fx * 0.5 + bed * duck * fade * 0.8
+    mix /= max(1.0, np.abs(mix).max() / 0.95)
+    wav_path = os.path.join(cache, f"_{name}_mix.wav")
+    with wave.open(wav_path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((mix * 32767).astype(np.int16).tobytes())
+
+    # ------------------------------------------------ pre-render layers
+    print("Drawing scenes...")
+    bgs = {}
+    brand = art.brand_tag()
+    outro = art.outro_card()
+    glow = art.glow(420)
+    dark_vig = art.vignette(0.8)
+    cap_cache = {}
+    for s in scenes:
+        sc = s["spec"]
+        if sc["bg"] not in bgs:
+            bgs[sc["bg"]] = art.BACKGROUNDS[sc["bg"]]()
+        s["bg"] = bgs[sc["bg"]]
+        s["chars"] = [(c, make_char(c)) for c in sc.get("chars", [])]
+        s["props"] = [(p, make_prop(p)) for p in sc.get("props", [])]
+        s["topic"] = art.topic_pill(sc["topic"]) if sc.get("topic") else None
+        if sc.get("reason"):
+            s["stamp"] = art.reason_stamp(sc["reason"])
+            s["badge"] = art.number_badge(sc["reason"])
+
+    def render(ti):
+        s = next((x for x in scenes if x["start"] <= ti < x["end"]), scenes[-1])
+        sc = s["spec"]
+        lt = ti - s["start"]
+        frame = s["bg"].copy()
+        # characters (gentle idle bob)
+        for k, (c, img) in enumerate(s["chars"]):
+            bob = math.sin(ti * 3 + k * 1.7) * 4
+            frame.alpha_composite(img, (int(c["x"] - img.width / 2), int(art.FLOOR + 30 - img.height + bob)))
+        if sc["bg"] in ("dark",):
+            frame.alpha_composite(dark_vig)
+        # props
+        for p, img in s["props"]:
+            if ti < p["_t"] or ti >= p.get("_until", 1e9):
+                continue
+            pt = ti - p["_t"]
+            sc_ = back_out(pt / 0.35) if pt < 0.35 else 1.0
+            if p["type"] == "lamp":
+                fl = 0.75 + 0.1 * math.sin(ti * 13) + 0.05 * math.sin(ti * 31)
+                put(frame, glow, p["x"] + 40, p["y"] - 80, alpha=min(1, pt * 2) * fl)
+                img = img[int(ti * 8) % len(img)]
+            if p["type"] == "question":
+                sc_ *= 1 + 0.05 * math.sin(ti * 6)
+            put(frame, img, p["x"], p["y"], sc_)
+        if sc.get("outro"):
+            p = ease(lt / 0.5)
+            put(frame, outro, W / 2, 900 + (1 - p) * 120, s=0.9 + 0.1 * back_out(lt / 0.5), alpha=p)
+        # UI overlay
+        frame.alpha_composite(brand, (34, 90))
+        if s["topic"]:
+            put(frame, s["topic"], W / 2, 250, s=back_out(lt / 0.3) if lt < 0.3 else 1)
+        if sc.get("reason"):
+            if lt < 1.3:
+                p = back_out(lt / 0.4)
+                put(frame, s["stamp"], W / 2, 760, s=p, alpha=min(1, (1.3 - lt) / 0.25))
+            if lt > 0.9:
+                put(frame, s["badge"], W - 100, 400, s=back_out((lt - 0.9) / 0.3) if lt < 1.2 else 1)
+        # captions
+        for L in s["lines"]:
+            for a, b, text in L["caps"]:
+                if a <= ti < b + (LINE_GAP if text == L["caps"][-1][2] else 0):
+                    if text not in cap_cache:
+                        cap_cache[text] = art.caption(text)
+                    cs = back_out((ti - a) / 0.18) * 0.12 + 0.88 if ti - a < 0.18 else 1
+                    put(frame, cap_cache[text], W / 2, 1440, s=cs)
+        return frame.convert("RGB")
+
+    if args.stills:
+        os.makedirs(os.path.join(ROOT, "output", "stills"), exist_ok=True)
+        for k, s in enumerate(scenes):
+            ti = s["end"] - SCENE_PAD - 0.3
+            render(ti).save(os.path.join(ROOT, "output", "stills", f"{name}_{k + 1}.png"))
+        print("stills written to output/stills/")
+        return
+
+    nframes = int(total * FPS)
+    print(f"Encoding {nframes} frames ({total:.1f}s)...")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    ff = subprocess.Popen([
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+        "-i", wav_path, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out,
+    ], stdin=subprocess.PIPE)
+    for fi in range(nframes):
+        ff.stdin.write(render(fi / FPS).tobytes())
+    ff.stdin.close()
+    ff.wait()
+    print("Done:", out)
+
+
+if __name__ == "__main__":
+    main()
