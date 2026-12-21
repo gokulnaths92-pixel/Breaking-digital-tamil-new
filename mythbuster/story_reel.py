@@ -4,7 +4,8 @@
     python3 mythbuster/story_reel.py mythbuster/stories/nail_cutting_night.json [--out output/x.mp4]
     python3 mythbuster/story_reel.py <story.json> --stills    # just a few preview frames
 
-Voiceover is generated with Sarvam AI text-to-speech (cached in output/tts_cache).
+Voiceover: either your own recorded/generated audio files (story "audio_files" + per-line "audio"
+[file_index, start_s, end_s]), or Sarvam AI text-to-speech for lines without "audio".
 """
 import argparse
 import json
@@ -150,10 +151,30 @@ def main():
     out = args.out or os.path.join(ROOT, "output", name + ".mp4")
     cache = os.path.join(ROOT, "output", "tts_cache")
     os.makedirs(cache, exist_ok=True)
-    voice = story["voice"]
+    voice = story.get("voice", {})
+    sources = []
+    for f in story.get("audio_files", []):
+        with wave.open(os.path.join(ROOT, f)) as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+            if w.getnchannels() == 2:
+                pcm = pcm.reshape(-1, 2).mean(axis=1)
+            if w.getframerate() != SR:  # simple linear resample
+                n = int(len(pcm) * SR / w.getframerate())
+                pcm = np.interp(np.linspace(0, len(pcm) - 1, n), np.arange(len(pcm)), pcm).astype(np.float32)
+        sources.append(pcm)
+
+    def line_audio(ln):
+        if "audio" in ln:
+            i, a, b = ln["audio"]
+            clip = sources[i][int(max(0, a - 0.04) * SR):int((b + 0.08) * SR)].copy()
+            r = int(0.02 * SR)
+            clip[:r] *= np.linspace(0, 1, r)
+            clip[-r:] *= np.linspace(1, 0, r)
+            return clip
+        return tts(plain(ln["text"]), voice, cache)
 
     # ------------------------------------------------ timeline
-    print("Voiceover (Sarvam)...")
+    print("Voiceover...")
     t = 0.0
     voice_clips, sfx = [], []
     scenes = []
@@ -163,7 +184,7 @@ def main():
         lines = []
         for ln in sc["lines"]:
             ln = {"text": ln} if isinstance(ln, str) else ln
-            pcm = tts(plain(ln["text"]), voice, cache)
+            pcm = line_audio(ln)
             d = len(pcm) / SR
             voice_clips.append((t, pcm))
             caps = []

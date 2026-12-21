@@ -23,6 +23,11 @@ Copy `mythbuster/stories/nail_cutting_night.json`. Each scene has:
   `at` = line index when it pops in (fractions allowed, e.g. 1.5), optional `until`
 - `lines`: narration; wrap words in `{ }` to highlight them yellow in the captions
 
+### Using your own voiceover (e.g. Google AI Studio / Gemini TTS)
+List the audio files in the story's `audio_files`, and give each line
+`"audio": [file_index, start_seconds, end_seconds]`. Those clips are used instead of Sarvam.
+Example: `mythbuster/stories/nail_cutting_night_gemini.json` (audio in `assets/voice/nail_cutting_night/`).
+
 ## Card-style myth vs fact reel (make_video.py)
 
 ```bash
