@@ -635,3 +635,162 @@ def vignette(strength=0.75):
     arr = np.zeros((H, W, 4), np.uint8)
     arr[..., 3] = a.astype(np.uint8)
     return Image.fromarray(arr, "RGBA")
+
+
+# --------------------------------------------------------------------- props for "sweeping at night"
+def broom(size=300, crossed=False, card=False):
+    """Traditional Tamil grass broom (thudaippam): tied bundle with fanned strands."""
+    p = Pen(size, size)
+    s = size / 300
+    if card:
+        p.rect((14 * s, 30 * s, 286 * s, 290 * s), fill=(0, 0, 0, 50), r=int(30 * s))
+        p.rect((10 * s, 20 * s, 290 * s, 280 * s), fill=WHITE, r=int(30 * s))
+        p.rect((10 * s, 20 * s, 290 * s, 68 * s), fill=RED, r=int(30 * s))
+        p.rect((10 * s, 48 * s, 290 * s, 68 * s), fill=RED)
+        p.text((150 * s, 44 * s), "இரவு", "Bold", int(28 * s), WHITE)
+        p.circle(80 * s, 20 * s, 9 * s, fill=INK)
+        p.circle(220 * s, 20 * s, 9 * s, fill=INK)
+        ox, oy, k = 0, 30 * s, 0.8
+    else:
+        ox, oy, k = 0, 0, 1.0
+
+    def P(x, y):
+        return (ox + (150 + (x - 150) * k) * s, oy + (150 + (y - 150) * k) * s)
+    straw, straw_d = (222, 184, 102), (186, 146, 70)
+    for i in range(23):  # fanned strands
+        t = i / 22
+        x_end = 60 + 180 * t
+        p.line([P(140 + 20 * t, 120), P(x_end, 270)], straw_d if i % 3 == 0 else straw, 6 * s * k)
+    p.poly([P(132, 40), P(168, 40), P(176, 130), P(124, 130)], fill=straw)  # handle bundle
+    for y in (60, 95, 122):
+        p.rect((P(122, y)[0], P(122, y)[1], P(178, y + 12)[0], P(178, y + 12)[1]), fill=RED)
+    if crossed:
+        cross(p, size)
+    return p.img()
+
+
+def crumbs(size=260):
+    p = Pen(size, int(size * .5))
+    s = size / 260
+    brown, light = (196, 132, 58), (226, 170, 90)
+    for cx, cy, r in [(60, 70, 26), (150, 85, 30), (215, 60, 18)]:
+        for k in range(3):  # spiral-ish murukku
+            p.circle(cx * s, cy * s, (r - k * 8) * s, outline=brown if k % 2 == 0 else light, width=int(7 * s))
+    for x, y in [(20, 100), (100, 110), (110, 40), (190, 115), (245, 95), (30, 40), (250, 30)]:
+        p.circle(x * s, y * s, 5 * s, fill=brown)
+    return p.img()
+
+
+def jewels(size=300):
+    p = Pen(size, int(size * .6))
+    s = size / 300
+    gold, gold_d = (246, 196, 50), (200, 146, 20)
+    # jimikki earring
+    p.circle(60 * s, 40 * s, 14 * s, outline=gold, width=int(6 * s))
+    p.poly([(60 * s, 50 * s), (30 * s, 110 * s), (90 * s, 110 * s)], fill=gold)
+    p.ellipse((26 * s, 100 * s, 94 * s, 125 * s), fill=gold_d)
+    for i in range(5):
+        p.circle((34 + i * 13) * s, 130 * s, 5 * s, fill=(240, 240, 250))
+    # ring with red stone
+    p.circle(160 * s, 105 * s, 34 * s, outline=gold, width=int(11 * s))
+    p.ellipse((143 * s, 52 * s, 177 * s, 82 * s), fill=RED)
+    p.ellipse((150 * s, 56 * s, 162 * s, 66 * s), fill=(255, 160, 160))
+    # coins
+    for x, y in [(245, 120), (265, 95)]:
+        p.circle(x * s, y * s, 28 * s, fill=gold_d)
+        p.circle(x * s, y * s, 22 * s, fill=gold)
+        p.circle(x * s, y * s, 12 * s, outline=gold_d, width=int(3 * s))
+    for x, y in [(110, 30), (285, 50), (200, 150)]:
+        star(p, x * s, y * s, 12 * s, (255, 250, 210))
+    return p.img()
+
+
+def scorpion(size=280):
+    p = Pen(size, int(size * .8))
+    s = size / 280
+    c, cd = (58, 40, 34), (90, 62, 50)
+    for side in (-1, 1):  # legs
+        for i in range(4):
+            x = 120 + i * 22
+            p.line([(x * s, 150 * s), ((x - 10) * s, (150 + side * 45) * s), ((x - 24) * s, (150 + side * 62) * s)],
+                   c, 6 * s)
+    p.ellipse((90 * s, 120 * s, 220 * s, 180 * s), fill=c)
+    p.ellipse((100 * s, 128 * s, 210 * s, 150 * s), fill=cd)
+    for side in (-1, 1):  # pincers
+        p.line([(100 * s, (150 + side * 15) * s), (55 * s, (150 + side * 45) * s)], c, 10 * s)
+        p.ellipse((18 * s, (150 + side * 45 - 18) * s, 66 * s, (150 + side * 45 + 18) * s), fill=c)
+        p.poly([(22 * s, (150 + side * 45) * s), (0, (150 + side * 38) * s), (10 * s, (150 + side * 52) * s)], fill=c)
+    pts = [(215, 150), (245, 130), (262, 95), (255, 60), (230, 40), (205, 52)]  # curled tail
+    for i in range(len(pts) - 1):
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        p.line([(x0 * s, y0 * s), (x1 * s, y1 * s)], c, (26 - i * 3) * s)
+    p.poly([(205 * s, 52 * s), (185 * s, 70 * s), (200 * s, 40 * s)], fill=RED)  # stinger
+    return p.img()
+
+
+def centipede(size=300):
+    p = Pen(size, int(size * .5))
+    s = size / 300
+    c, legs = (170, 60, 30), (110, 40, 20)
+    pts = [(30 + i * 22, 75 + 22 * math.sin(i * .8)) for i in range(12)]
+    for i, (x, y) in enumerate(pts):
+        for side in (-1, 1):
+            p.line([(x * s, y * s), ((x - 6) * s, (y + side * 30) * s)], legs, 4 * s)
+    for i, (x, y) in enumerate(pts):
+        p.circle(x * s, y * s, (15 if i else 17) * s, fill=c if i % 2 else (190, 76, 40))
+    hx, hy = pts[-1]
+    p.line([(hx * s, hy * s), ((hx + 30) * s, (hy - 25) * s)], legs, 4 * s)
+    p.line([(hx * s, hy * s), ((hx + 32) * s, (hy + 18) * s)], legs, 4 * s)
+    return p.img()
+
+
+def dust(size=420):
+    p = Pen(size, int(size * .7))
+    s = size / 420
+    g = (205, 200, 196, 210)
+    for cx, cy, r in [(110, 170, 70), (200, 140, 90), (300, 175, 70), (160, 210, 60), (260, 215, 60),
+                      (90, 100, 36), (330, 95, 30), (210, 50, 26)]:
+        p.circle(cx * s, cy * s, r * s, fill=g)
+    for x, y in [(40, 60), (380, 60), (60, 250), (370, 250), (150, 30), (280, 20)]:
+        p.circle(x * s, y * s, 7 * s, fill=(190, 186, 182, 200))
+    return p.img()
+
+
+def bed(size=360):
+    """Rolled-out sleeping mat with pillow."""
+    p = Pen(size, int(size * .55))
+    s = size / 360
+    p.poly([(30 * s, 60 * s), (330 * s, 60 * s), (355 * s, 190 * s), (5 * s, 190 * s)], fill=(60, 120, 170))
+    for i in range(1, 6):
+        y = 60 + i * 22
+        p.line([((30 - 25 * i / 6) * s, y * s), ((330 + 25 * i / 6) * s, y * s)], (90, 150, 200), 4 * s)
+    p.rect((40 * s, 40 * s, 140 * s, 95 * s), fill=WHITE, r=int(22 * s))
+    p.rect((40 * s, 40 * s, 140 * s, 95 * s), outline=(220, 220, 230), width=int(3 * s), r=int(22 * s))
+    return p.img()
+
+
+_extra_icons_orig = _icon
+
+
+def _icon(name, p, ox, oy):  # noqa: F811  (extends the icon set)
+    def paste(img, dx=0, dy=0):
+        p.im.alpha_composite(img, (int((ox + dx) * SS), int((oy + dy) * SS)))
+    if name == "gold":
+        paste(jewels(100 * SS).resize((100 * SS, 60 * SS)), 0, 22)
+    elif name == "bug":
+        paste(scorpion(100 * SS).resize((100 * SS, 80 * SS)), 0, 10)
+    elif name == "health":
+        p.circle(ox + 34, oy + 40, 22, fill=RED)
+        p.circle(ox + 66, oy + 40, 22, fill=RED)
+        p.poly([(ox + 14, oy + 50), (ox + 86, oy + 50), (ox + 50, oy + 90)], fill=RED)
+        p.rect((ox + 44, oy + 30, ox + 56, oy + 70), fill=WHITE)
+        p.rect((ox + 30, oy + 44, ox + 70, oy + 56), fill=WHITE)
+    elif name == "dark":
+        p.circle(ox + 50, oy + 50, 38, fill=(40, 46, 90))
+        p.circle(ox + 58, oy + 44, 20, fill=(250, 240, 200))
+        p.circle(ox + 66, oy + 38, 18, fill=(40, 46, 90))
+    elif name == "broom_x":
+        paste(broom(100 * SS))
+        p.line([(ox + 14, oy + 14), (ox + 86, oy + 86)], RED, 9)
+    else:
+        _extra_icons_orig(name, p, ox, oy)

@@ -31,16 +31,36 @@ def plain(s):
 
 
 def chunks(text, max_chars=17, max_words=3):
-    """Split marked text into caption chunks, keeping {highlight} groups intact."""
-    words = art.parse_marked(text)
+    """Split marked text into caption chunks. A {highlighted phrase} is kept in one chunk and
+    starts a new chunk; quote marks are dropped from captions."""
+    text = re.sub(r"\{([^}]*)\}([^\s{]+)", r"{\1\2}", text.replace('"', "").replace("“", "").replace("”", ""))
+    groups = []  # list of (words, highlighted)
+    for m in re.finditer(r"\{([^}]*)\}|([^{]+)", text):
+        if m.group(1) is not None:
+            groups.append((m.group(1).split(), True))
+        else:
+            ws = m.group(2).split()
+            if ws and groups and all(not c.isalnum() and not ("\u0b80" <= c <= "\u0bff") for c in ws[0]):
+                groups[-1][0][-1] += ws.pop(0)  # punctuation right after a highlight
+            if ws:
+                groups.append((ws, False))
     out, cur = [], []
-    for w in words:
-        n = sum(len(x) for x, _ in cur + [w])
-        same_group = cur and w[1] and cur[-1][1] and n <= max_chars + 8
-        if cur and (n > max_chars or len(cur) >= max_words) and not same_group:
-            out.append(cur)
-            cur = []
-        cur.append(w)
+    for words, hl in groups:
+        if hl:
+            if cur and (sum(len(w) for w, _ in cur) + sum(len(w) for w in words) > max_chars + 6):
+                out.append(cur)
+                cur = []
+            elif cur and cur[-1][1]:
+                out.append(cur)
+                cur = []
+            cur += [(w, True) for w in words]
+            continue
+        for w in words:
+            n = sum(len(x) for x, _ in cur) + len(w)
+            if cur and (n > max_chars or len(cur) >= max_words):
+                out.append(cur)
+                cur = []
+            cur.append((w, False))
     if cur:
         out.append(cur)
     res = []
@@ -123,6 +143,13 @@ def make_prop(pr):
         return art.baby()
     if t == "nail_bits":
         return art.nail_bits(pr.get("size", 220))
+    if t == "broom":
+        img = art.broom(pr.get("size", 300), crossed=pr.get("crossed", False), card=pr.get("card", False))
+        return img.rotate(pr.get("angle", 0), expand=True, resample=Image.BICUBIC) if pr.get("angle") else img
+    if t in ("crumbs", "jewels", "scorpion", "centipede", "dust", "bed"):
+        return getattr(art, t)(pr.get("size", 300))
+    if t == "spot":
+        return art.glow(pr.get("size", 300), color=(255, 226, 170), strength=0.55)
     if t == "lamp":
         return [art.lamp(pr.get("size", 300), f) for f in (0.9, 1.0, 1.1, 0.95)]
     raise ValueError("unknown prop " + t)
@@ -284,7 +311,15 @@ def main():
                 img = img[int(ti * 8) % len(img)]
             if p["type"] == "question":
                 sc_ *= 1 + 0.05 * math.sin(ti * 6)
-            put(frame, img, p["x"], p["y"], sc_)
+            x, y = p["x"], p["y"]
+            if p.get("drift"):  # slow movement after appearing (px per second)
+                x += p["drift"][0] * pt
+                y += p["drift"][1] * pt
+            if p.get("sweep"):  # back-and-forth sweeping motion
+                x += 28 * math.sin(pt * 7)
+            if p["type"] == "dust":
+                sc_ *= 1 + 0.06 * math.sin(ti * 3)
+            put(frame, img, x, y, sc_)
         if sc.get("outro"):
             p = ease(lt / 0.5)
             put(frame, outro, W / 2, 900 + (1 - p) * 120, s=0.9 + 0.1 * back_out(lt / 0.5), alpha=p)
