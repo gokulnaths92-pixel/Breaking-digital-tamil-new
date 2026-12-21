@@ -155,8 +155,18 @@ def make_prop(pr):
     raise ValueError("unknown prop " + t)
 
 
+CHAR_DIR = os.path.join(ROOT, "assets", "characters")
+CHAR_BASELINE = art.FLOOR + 52  # feet line, as in the reference reel
+
+
 def make_char(c):
     who = c["who"]
+    png = os.path.join(CHAR_DIR, who + ".png")
+    if os.path.exists(png):  # characters cut from the reference reel (same look, same size)
+        img = Image.open(png).convert("RGBA")
+        if c.get("scale"):
+            img = img.resize((int(img.width * c["scale"]), int(img.height * c["scale"])), Image.LANCZOS)
+        return img.transpose(Image.FLIP_LEFT_RIGHT) if c.get("flip") else img
     if who == "patti":
         return art.patti(c.get("pose", "stand"))
     if who == "thatha":
@@ -296,7 +306,7 @@ def main():
         # characters (gentle idle bob)
         for k, (c, img) in enumerate(s["chars"]):
             bob = math.sin(ti * 3 + k * 1.7) * 4
-            frame.alpha_composite(img, (int(c["x"] - img.width / 2), int(art.FLOOR + 30 - img.height + bob)))
+            frame.alpha_composite(img, (int(c["x"] - img.width / 2), int(CHAR_BASELINE - img.height + bob)))
         if sc["bg"] in ("dark",):
             frame.alpha_composite(dark_vig)
         # props
