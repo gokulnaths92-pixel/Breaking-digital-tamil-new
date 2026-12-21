@@ -20,6 +20,7 @@ from PIL import Image
 
 import art
 from make_video import SR, music_bed, tts, whoosh
+import sfx as foley_fx
 
 ROOT = art.ROOT
 W, H, FPS = art.W, art.H, 30
@@ -87,6 +88,35 @@ def pop_sfx(dur=0.12):
     t = np.arange(int(SR * dur)) / SR
     f = 500 + 900 * t / dur
     return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30) * 0.35).astype(np.float32)
+
+
+def prop_foley(pr, visible):
+    """Realistic sound for what a prop does on screen; UI elements keep the soft pop."""
+    t0, typ = pr["_t"], pr["type"]
+    if typ == "broom" and pr.get("sweep"):
+        return [(t0, foley_fx.broom_sweeping(max(0.5, visible)))]
+    if typ == "cross":
+        return [(t0, foley_fx.marker_swish())]
+    if typ == "crumbs":
+        return [(t0, foley_fx.crumbs_scatter())]
+    if typ == "jewels":
+        out = [(t0, foley_fx.coins_drop())]
+        if pr.get("drift"):
+            out.append((t0, foley_fx.jewels_slide(max(0.5, visible))))
+        return out
+    if typ in ("scorpion", "centipede"):
+        return [(t0, foley_fx.skitter(1.6 if typ == "centipede" else 1.2, seed=len(typ)))]
+    if typ == "dust":
+        return [(t0, foley_fx.dust_puff())]
+    if typ == "plate":
+        return [(t0, foley_fx.plate_set())]
+    if typ == "bed":
+        return [(t0, foley_fx.mat_unroll())]
+    if typ == "lamp":
+        return [(t0, foley_fx.flame_whoosh()), (t0, foley_fx.flame_bed(max(0.5, visible)))]
+    if typ == "spot":
+        return []
+    return [(t0, pop_sfx() * 0.8)]
 
 
 def back_out(p):
@@ -213,7 +243,7 @@ def main():
     # ------------------------------------------------ timeline
     print("Voiceover...")
     t = 0.0
-    voice_clips, sfx = [], []
+    voice_clips, sfx, foley = [], [], []
     scenes = []
     for si, sc in enumerate(story["scenes"]):
         start = t
@@ -244,11 +274,17 @@ def main():
                 li, frac = int(at), at - int(at)
                 L = lines[min(li, len(lines) - 1)]
                 pr["_t"] = L["start"] + frac * (L["end"] - L["start"])
-                sfx.append((pr["_t"], pop_sfx()))
             else:
                 pr["_t"] = start - 1
             if "until" in pr:
                 pr["_until"] = lines[pr["until"]]["start"]
+            if at >= 0:
+                visible = min(pr.get("_until", t), t) - pr["_t"]
+                foley.extend(prop_foley(pr, visible))
+        amb = {"home_night": foley_fx.crickets, "dark": foley_fx.crickets, "floor": foley_fx.crickets,
+               "home": foley_fx.room_tone, "kitchen": foley_fx.room_tone}.get(sc["bg"])
+        if amb:
+            foley.append((start, amb(t - start, seed=si) if amb is foley_fx.crickets else amb(t - start)))
         if sc.get("reason"):
             sfx.append((start + 0.1, pop_sfx(0.2)))
         print(f"  scene {si + 1}: {t - start:.1f}s")
@@ -264,12 +300,17 @@ def main():
     for st, pcm in sfx:
         a = int(st * SR)
         fx[a:a + len(pcm)] += pcm[:ns - a]
+    fol = np.zeros(ns, np.float32)
+    for st, pcm in foley:
+        a = int(st * SR)
+        fol[a:a + len(pcm)] += pcm[:ns - a]
     bed = music_bed(ns)
     env = np.convolve(np.abs(vo), np.ones(SR // 10) / (SR // 10), mode="same")
     duck = 1 - 0.6 * np.clip(env * 25, 0, 1)
     tt = np.arange(ns) / SR
     fade = np.clip(np.minimum(tt / 0.8, (total - tt) / 1.2), 0, 1)
-    mix = vo + fx * 0.5 + bed * duck * fade * 0.8
+    fol_duck = 1 - 0.35 * np.clip(env * 25, 0, 1)  # foley stays audible but sits under the voice
+    mix = vo + fx * 0.5 + fol * fol_duck * 0.9 + bed * duck * fade * 0.55
     mix /= max(1.0, np.abs(mix).max() / 0.95)
     wav_path = os.path.join(cache, f"_{name}_mix.wav")
     with wave.open(wav_path, "wb") as w:
@@ -325,8 +366,10 @@ def main():
             if p.get("drift"):  # slow movement after appearing (px per second)
                 x += p["drift"][0] * pt
                 y += p["drift"][1] * pt
-            if p.get("sweep"):  # back-and-forth sweeping motion
-                x += 28 * math.sin(pt * 7)
+            if p.get("sweep"):  # back-and-forth sweeping in bursts (same timing as the sound)
+                ph = pt % foley_fx.SWEEP_CYCLE
+                if ph < foley_fx.SWEEP_ON:
+                    x += 28 * math.sin(pt * foley_fx.SWEEP_RATE)
             if p["type"] == "dust":
                 sc_ *= 1 + 0.06 * math.sin(ti * 3)
             put(frame, img, x, y, sc_)
