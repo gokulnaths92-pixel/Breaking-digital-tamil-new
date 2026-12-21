@@ -90,6 +90,34 @@ def pop_sfx(dur=0.12):
     return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30) * 0.35).astype(np.float32)
 
 
+PUNCH = {
+    # presence EQ + tight compression + gain into a limiter + slightly faster delivery (pitch unchanged)
+    "strong": "highpass=f=90,equalizer=f=280:t=q:w=1:g=-3,equalizer=f=3200:t=q:w=1.2:g=5,"
+              "equalizer=f=7000:t=q:w=1:g=2,acompressor=threshold=0.08:ratio=6:attack=3:release=60:makeup=1,"
+              "volume=15dB,alimiter=limit=0.95:attack=2:release=40:level=false,atempo=1.07",
+    "mild": "highpass=f=80,equalizer=f=3200:t=q:w=1.2:g=3,acompressor=threshold=0.1:ratio=4:attack=5:"
+            "release=80:makeup=1,volume=11dB,alimiter=limit=0.95:attack=2:release=40:level=false,atempo=1.03",
+}
+
+
+def punch(clip, level):
+    """Run a voice clip through ffmpeg to make it punchier."""
+    raw = (np.clip(clip, -1, 1) * 32767).astype(np.int16).tobytes()
+    out = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                          "-af", PUNCH[level], "-f", "s16le", "-ar", str(SR), "-ac", "1", "-"],
+                         input=raw, capture_output=True, check=True).stdout
+    return np.frombuffer(out, np.int16).astype(np.float32) / 32768
+
+
+def impact(d=1.2):
+    """Deep cinematic hit + short noise burst for the opening word."""
+    t = np.arange(int(SR * d)) / SR
+    f = 38 + 70 * np.exp(-t * 18)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3.2)
+    burst = foley_fx._lp(np.random.default_rng(1).standard_normal(len(t)), 2500) * np.exp(-t * 25) * 0.5
+    return (boom + burst).astype(np.float32) * 0.7
+
+
 def prop_foley(pr, visible):
     """Realistic sound for what a prop does on screen; UI elements keep the soft pop."""
     t0, typ = pr["_t"], pr["type"]
@@ -237,6 +265,8 @@ def main():
             r = int(0.02 * SR)
             clip[:r] *= np.linspace(0, 1, r)
             clip[-r:] *= np.linspace(1, 0, r)
+            if ln.get("punch"):
+                clip = punch(clip, ln["punch"])
             return clip
         return tts(plain(ln["text"]), voice, cache)
 
@@ -281,6 +311,8 @@ def main():
             if at >= 0:
                 visible = min(pr.get("_until", t), t) - pr["_t"]
                 foley.extend(prop_foley(pr, visible))
+        if si == 0 and story.get("opening_impact"):
+            foley.append((max(0, scenes and 0 or start), impact()))
         if sc["bg"] != "outro":  # quiet room tone only (no crickets)
             foley.append((start, foley_fx.room_tone(t - start)))
         if sc.get("reason"):
@@ -409,6 +441,7 @@ def main():
         "ffmpeg", "-y", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-i", wav_path, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-af", "alimiter=limit=0.89:level=false,loudnorm=I=-15:TP=-1.5:LRA=11", "-ar", "48000",
         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out,
     ], stdin=subprocess.PIPE)
     for fi in range(nframes):
