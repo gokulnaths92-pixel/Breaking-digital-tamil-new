@@ -21,6 +21,7 @@ from PIL import Image
 import art
 from make_video import SR, music_bed, tts, whoosh
 import sfx as foley_fx
+import fable_art
 
 ROOT = art.ROOT
 W, H, FPS = art.W, art.H, 30
@@ -121,6 +122,14 @@ def impact(d=1.2):
 def prop_foley(pr, visible):
     """Realistic sound for what a prop does on screen; UI elements keep the soft pop."""
     t0, typ = pr["_t"], pr["type"]
+    if "sfx" in pr:  # explicit: [[name, delay, gain, *args], ...]
+        out = []
+        for e in pr["sfx"]:
+            name, dl, g = e[0], e[1] if len(e) > 1 else 0, e[2] if len(e) > 2 else 1
+            out.append((t0 + dl, getattr(foley_fx, name)(*e[3:]) * g))
+        return out
+    if typ in fable_art.PROPS:
+        return []
     if typ == "broom" and pr.get("sweep"):
         return [(t0, foley_fx.broom_sweeping(max(0.5, visible)))]
     if typ == "cross":
@@ -218,6 +227,9 @@ def make_prop(pr):
         return art.glow(pr.get("size", 300), color=(255, 226, 170), strength=0.55)
     if t == "lamp":
         return [art.lamp(pr.get("size", 300), f) for f in (0.9, 1.0, 1.1, 0.95)]
+    if t in fable_art.PROPS:
+        img = fable_art.PROPS[t](pr.get("size", 300), **pr.get("opts", {}))
+        return img.transpose(Image.FLIP_LEFT_RIGHT) if pr.get("flip") else img
     if t == "kolam":
         n = max(2, int(pr["draw"] * 10)) if pr.get("draw") else 1
         fr = art.kolam(pr.get("size", 420), steps=n, card=pr.get("card", False))
@@ -343,13 +355,21 @@ def main():
             else:
                 pr["_t"] = start - 1
             if "until" in pr:
-                pr["_until"] = lines[pr["until"]]["start"]
+                u = pr["until"]
+                Lu = lines[min(int(u), len(lines) - 1)]
+                pr["_until"] = Lu["start"] + (u - int(u)) * (Lu["end"] - Lu["start"])
             if at >= 0:
                 visible = min(pr.get("_until", t), t) - pr["_t"]
                 foley.extend(prop_foley(pr, visible))
         if si == 0 and story.get("opening_impact"):
             foley.append((max(0, scenes and 0 or start), impact()))
-        if sc["bg"] == "doorstep":  # open air morning, very low
+        amb = {"desert": foley_fx.night_wind, "desert_dark": foley_fx.night_wind, "mountain": foley_fx.night_wind,
+               "river": foley_fx.water_lap}.get(sc["bg"])
+        if amb:
+            foley.append((start, amb(t - start)))
+        elif sc["bg"] == "hut":
+            foley.append((start, foley_fx.room_tone(t - start) + foley_fx.flame_bed(t - start) * 0.6))
+        elif sc["bg"] == "doorstep":  # open air morning, very low
             foley.append((start, foley_fx.morning_air(t - start)))
         elif sc["bg"] != "outro":  # quiet room tone only (no crickets)
             foley.append((start, foley_fx.room_tone(t - start)))
@@ -372,7 +392,7 @@ def main():
     for st, pcm in foley:
         a = int(st * SR)
         fol[a:a + len(pcm)] += pcm[:ns - a]
-    bed = music_bed(ns)
+    bed = foley_fx.story_bed(ns) * 2.2 if story.get("music") == "story" else music_bed(ns)
     env = np.convolve(np.abs(vo), np.ones(SR // 10) / (SR // 10), mode="same")
     duck = 1 - 0.6 * np.clip(env * 25, 0, 1)
     tt = np.arange(ns) / SR
@@ -428,7 +448,7 @@ def main():
             if ti < p["_t"] or ti >= p.get("_until", 1e9):
                 continue
             pt = ti - p["_t"]
-            sc_ = back_out(pt / 0.35) if pt < 0.35 else 1.0
+            sc_ = back_out(pt / 0.35) if pt < 0.35 and p.get("pop", True) else 1.0
             if p["type"] == "lamp":
                 fl = 0.75 + 0.1 * math.sin(ti * 13) + 0.05 * math.sin(ti * 31)
                 put(frame, glow, p["x"] + 40, p["y"] - 80, alpha=min(1, pt * 2) * fl)
@@ -444,6 +464,19 @@ def main():
             if p["type"] == "question":
                 sc_ *= 1 + 0.05 * math.sin(ti * 6)
             x, y = p["x"], p["y"]
+            if p.get("move"):  # eased move [dx, dy, seconds]
+                dx, dy, md = p["move"]
+                e = ease(pt / md) if p.get("ease", True) else min(1, pt / md)
+                x += dx * e
+                y += dy * e
+                if p.get("bob") and pt < md:  # little hops while walking
+                    y -= abs(math.sin(pt * p["bob"])) * 16
+            elif p.get("bob"):
+                y -= abs(math.sin(pt * p["bob"])) * 6
+            if p.get("shake") and pt < p.get("shake_t", 1.4):
+                x += math.sin(pt * 55) * p["shake"]
+            if p.get("breathe"):
+                sc_ *= 1 + 0.015 * math.sin(ti * 2.2)
             if p.get("drift"):  # slow movement after appearing (px per second)
                 x += p["drift"][0] * pt
                 y += p["drift"][1] * pt
@@ -457,6 +490,16 @@ def main():
         if sc.get("outro"):
             p = ease(lt / 0.5)
             put(frame, outro, W / 2, 900 + (1 - p) * 120, s=0.9 + 0.1 * back_out(lt / 0.5), alpha=p)
+        if sc.get("zoom"):  # slow camera push-in
+            z0, z1 = sc["zoom"]
+            dur = max(0.1, s["end"] - s["start"])
+            z = z0 + (z1 - z0) * ease(lt / dur)
+            if z > 1.001:
+                cx, cy = sc.get("zoom_c", [W / 2, 1000])
+                cw, ch = W / z, H / z
+                x0 = min(max(0, cx - cw / 2), W - cw)
+                y0 = min(max(0, cy - ch / 2), H - ch)
+                frame = frame.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
         # UI overlay
         frame.alpha_composite(brand, (34, 90))
         if s["topic"]:

@@ -293,3 +293,159 @@ def morning_air(duration, seed=24):
     breeze = _lp(r.standard_normal(n), 500) * (0.6 + 0.4 * np.sin(np.arange(n) / SR * 2 * np.pi * 0.15)) * 0.008
     birds = sparrows(duration, seed + 1, density=0.25) * 0.12
     return (breeze + birds).astype(np.float32)
+
+
+# ------------------------------------------------------------------ fable: hen and cobra
+def cluck(seed=0, n=2):
+    """Hen 'buk-buk': short nasal syllables with formants."""
+    r = np.random.default_rng(seed)
+    out = []
+    for k in range(n):
+        d = r.uniform(0.07, 0.11)
+        t = _t(d)
+        f0 = r.uniform(380, 460) * (1 + 0.25 * np.exp(-t * 40))
+        ph = 2 * np.pi * np.cumsum(f0) / SR
+        src = np.sign(np.sin(ph)) * 0.5 + np.sin(ph * 2) * 0.3
+        s = _bp(src, 600, 2600, 2) * np.sin(np.pi * t / d) ** 0.8
+        out += [s, np.zeros(int(SR * r.uniform(0.06, 0.12)))]
+    return _norm(np.concatenate(out), 0.3)
+
+
+def hiss(d=1.0, seed=31):
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    env = np.minimum(1, t / 0.12) * np.minimum(1, (d - t) / 0.35)
+    return _norm(_bp(r.standard_normal(len(t)), 3500, 10000) * env, 0.18)
+
+
+def slither(d=2.0, seed=32):
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    env = (0.6 + 0.4 * np.sin(2 * np.pi * 1.4 * t) ** 2) * np.minimum(1, t / .2) * np.minimum(1, (d - t) / .3)
+    s = _bp(r.standard_normal(len(t)), 700, 3500) * env
+    return _norm(s, 0.08)
+
+
+def footsteps(d=2.0, rate=4.0, seed=33):
+    """Light bird feet on dirt."""
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(SR * d))
+    t = 0.05
+    while t < d - 0.05:
+        n = int(SR * 0.03)
+        a = int(t * SR)
+        out[a:a + n] += _lp(r.standard_normal(n), 1800) * np.exp(-np.arange(n) / (SR * .006)) * r.uniform(.6, 1)
+        t += 1 / rate * r.uniform(.85, 1.15)
+    return _norm(out, 0.12)
+
+
+def wing_flap(d=0.6, seed=34):
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(SR * d))
+    for k in range(int(d / 0.09)):
+        n = int(SR * 0.07)
+        a = int(k * 0.09 * SR)
+        out[a:a + n] += _lp(r.standard_normal(n), 1200) * np.hanning(n)
+    return _norm(out, 0.25)
+
+
+def splash(d=1.4, seed=35):
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    env = np.minimum(1, t / 0.02) * np.exp(-t * 3.2)
+    s = _bp(r.standard_normal(len(t)), 300, 6000) * env
+    bubbles = np.zeros(len(t))
+    for k in range(25):
+        a = int(r.uniform(0.1, d - 0.2) * SR)
+        n = int(SR * 0.03)
+        f = r.uniform(500, 1400)
+        bubbles[a:a + n] += np.sin(2 * np.pi * f * (1 + np.arange(n) / n) * np.arange(n) / SR) * np.hanning(n) * .3
+    return _norm(s + bubbles, 0.45)
+
+
+def growl(d=1.0, seed=36):
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    f = 70 + 15 * np.sin(2 * np.pi * 7 * t)
+    s = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * (0.6 + 0.4 * r.standard_normal(len(t)) * .3)
+    env = np.sin(np.pi * t / d) ** .7
+    return _norm(_lp(s, 600) * env, 0.35)
+
+
+def thud(seed=37):
+    t = _t(0.5)
+    s = np.sin(2 * np.pi * (60 + 60 * np.exp(-t * 30)) * t) * np.exp(-t * 14)
+    s += _lp(np.random.default_rng(seed).standard_normal(len(t)), 800) * np.exp(-t * 40) * 0.5
+    return _norm(s, 0.5)
+
+
+def throw_whoosh(d=0.45, seed=38):
+    r = np.random.default_rng(seed)
+    t = _t(d)
+    env = np.sin(np.pi * t / d) ** 2
+    return _norm(_bp(r.standard_normal(len(t)), 600, 3000) * env, 0.25)
+
+
+def bite(seed=39):
+    """Fast lunge whoosh + snap."""
+    r = np.random.default_rng(seed)
+    w = throw_whoosh(0.25, seed) * 1.2
+    t = _t(0.25)
+    snap = _bp(r.standard_normal(len(t)), 1500, 7000) * np.exp(-t * 60)
+    out = np.zeros(int(SR * 0.6))
+    out[:len(w)] += w
+    a = int(0.2 * SR)
+    out[a:a + len(snap)] += snap
+    return _norm(out, 0.5)
+
+
+def leaf_rustle(d=0.6, seed=40):
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(SR * d))
+    t = 0.0
+    while t < d - 0.02:
+        n = int(SR * r.uniform(0.005, 0.02))
+        a = int(t * SR)
+        out[a:a + n] += r.standard_normal(n) * np.hanning(n) * r.uniform(.2, 1)
+        t += r.exponential(0.015)
+    return _norm(_bp(out, 1500, 7000), 0.15)
+
+
+def night_wind(duration, seed=41):
+    r = np.random.default_rng(seed)
+    n = int(SR * duration)
+    tt = np.arange(n) / SR
+    g = 0.5 + 0.5 * np.sin(2 * np.pi * 0.09 * tt + 1) * np.sin(2 * np.pi * 0.05 * tt)
+    return (_bp(r.standard_normal(n), 200, 900) * (0.4 + 0.6 * g) * 0.012).astype(np.float32)
+
+
+def water_lap(duration, seed=42):
+    r = np.random.default_rng(seed)
+    n = int(SR * duration)
+    tt = np.arange(n) / SR
+    g = 0.5 + 0.5 * np.sin(2 * np.pi * 0.35 * tt) ** 2
+    return (_bp(r.standard_normal(n), 300, 2500) * g * 0.016).astype(np.float32)
+
+
+def story_bed(n, seed=43):
+    """Gentle storybook bed: slow minor pad + sparse music-box notes (no drums)."""
+    t = np.arange(n) / SR
+    chords = [(110.0, 130.8, 164.8), (87.3, 110.0, 130.8), (130.8, 164.8, 196.0), (98.0, 123.5, 146.8)]  # Am F C G
+    bar = (t // 4.0).astype(int) % 4
+    pad = np.zeros(n)
+    for i, ch in enumerate(chords):
+        m = bar == i
+        for f in ch:
+            pad[m] += np.sin(2 * np.pi * f * t[m]) + 0.3 * np.sin(2 * np.pi * 2 * f * t[m])
+    xf = np.minimum(1, np.minimum((t % 4.0) / 0.6, (4.0 - t % 4.0) / 0.6))
+    pad *= (0.55 + 0.45 * xf) * 0.025
+    mel = [440, 523.3, 659.3, 523.3, 349.2, 440, 523.3, 440, 523.3, 659.3, 784, 659.3, 392, 493.9, 587.3, 493.9]
+    box = np.zeros(n)
+    nl = int(SR * 1.6)
+    tn = np.arange(nl) / SR
+    for k in range(int(t[-1] / 1.0) + 1):
+        f = mel[k % len(mel)]
+        a = int(k * 1.0 * SR)
+        note = (np.sin(2 * np.pi * f * tn) + 0.25 * np.sin(2 * np.pi * 3 * f * tn)) * np.exp(-tn * 3.5)
+        box[a:a + nl] += note[:max(0, n - a)]
+    return (pad + box * 0.018).astype(np.float32)
