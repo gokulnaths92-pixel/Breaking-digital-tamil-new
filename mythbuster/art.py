@@ -794,3 +794,274 @@ def _icon(name, p, ox, oy):  # noqa: F811  (extends the icon set)
         p.line([(ox + 14, oy + 14), (ox + 86, oy + 86)], RED, 9)
     else:
         _extra_icons_orig(name, p, ox, oy)
+
+
+# --------------------------------------------------------------------- props for "kolam at the doorstep"
+KOLAM_WHITE = (250, 248, 240)
+MUD = (122, 92, 66)
+
+
+def _kolam_paths(R):
+    """Pulli kolam strokes (centre 0,0): 13 dots in a diamond, petals, loops and a wavy border."""
+    g = R / 3.1
+    dots = [(i * g, j * g) for i in range(-2, 3) for j in range(-2, 3) if abs(i) + abs(j) <= 2]
+    paths = []
+    ts = np.linspace(0, 2 * math.pi, 90)
+    for k in range(4):  # 4 big petals through the tip dots
+        a = k * math.pi / 2
+        pts = []
+        for t in ts:
+            u = (1 - math.cos(t)) / 2 * 2.55 * g
+            v = math.sin(t) * 0.55 * g * (1 - math.cos(t)) / 2 * 1.6
+            pts.append((u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)))
+        paths.append(pts)
+    for k in range(4):  # 4 small petals on the diagonals
+        a = math.pi / 4 + k * math.pi / 2
+        pts = []
+        for t in ts:
+            u = (1 - math.cos(t)) / 2 * 1.75 * g
+            v = math.sin(t) * 0.42 * g
+            pts.append((u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)))
+        paths.append(pts)
+    paths.append([(0.42 * g * math.cos(t), 0.42 * g * math.sin(t)) for t in ts])
+    for (x, y) in dots:  # loops around the 4 dots next to the centre
+        if abs(x) + abs(y) > 0 and abs(abs(x) + abs(y) - g) < 1:
+            pass
+    for (x, y) in dots:  # little loops around the outer ring of dots
+        if abs(abs(x) + abs(y) - 2 * g) < 1 and (x == 0 or y == 0) is False:
+            paths.append([(x + 0.32 * g * math.cos(t), y + 0.32 * g * math.sin(t)) for t in ts])
+    border = []
+    for t in np.linspace(0, 2 * math.pi, 400):
+        r = R * (0.9 + 0.07 * math.cos(8 * t))
+        border.append((r * math.cos(t), r * math.sin(t)))
+    paths.append(border)
+    return dots, paths
+
+
+def kolam(size=420, steps=1, card=False, color=KOLAM_WHITE):
+    """Rice-flour kolam. steps>1 returns frames of it being drawn (dots first, then the strokes)."""
+    R = size * 0.42
+    dots, paths = _kolam_paths(R)
+    lens = [sum(math.dist(a, b) for a, b in zip(pp, pp[1:])) for pp in paths]
+    total = sum(lens)
+    frames = []
+    for k in range(steps):
+        p = Pen(size, size)
+        c = size / 2
+        if card:
+            p.circle(c, c + 8, size / 2 - 2, fill=(0, 0, 0, 60))
+            p.circle(c, c, size / 2 - 4, fill=MUD)
+            p.circle(c, c, size / 2 - 4, outline=(255, 255, 255, 200), width=5)
+        frac = 1.0 if steps == 1 else k / (steps - 1)
+        dot_frac = min(1, frac / 0.18) if steps > 1 else 1
+        for i, (x, y) in enumerate(dots):
+            if i < len(dots) * dot_frac + 0.01:
+                p.circle(c + x, c + y, size * 0.014, fill=color)
+        budget = total * max(0, (frac - 0.18) / 0.82) if steps > 1 else total
+        for pp, ln in zip(paths, lens):
+            if budget <= 0:
+                break
+            if budget >= ln:
+                p.line([(c + x, c + y) for x, y in pp], color, size * 0.011)
+            else:
+                acc, cut = 0, [pp[0]]
+                for a, b in zip(pp, pp[1:]):
+                    acc += math.dist(a, b)
+                    cut.append(b)
+                    if acc >= budget:
+                        break
+                if len(cut) > 1:
+                    p.line([(c + x, c + y) for x, y in cut], color, size * 0.011)
+            budget -= ln
+        frames.append(p.img())
+    return frames if steps > 1 else frames[0]
+
+
+def sticker(size=320, crossed=False):
+    """Shop-bought plastic sticker kolam on a card with a price tag."""
+    p = Pen(size, size)
+    s = size / 300
+    p.rect((14 * s, 30 * s, 286 * s, 290 * s), fill=(0, 0, 0, 50), r=int(30 * s))
+    p.rect((10 * s, 20 * s, 290 * s, 280 * s), fill=WHITE, r=int(30 * s))
+    p.rect((10 * s, 20 * s, 290 * s, 68 * s), fill=(220, 60, 140), r=int(30 * s))
+    p.rect((10 * s, 48 * s, 290 * s, 68 * s), fill=(220, 60, 140))
+    p.text((150 * s, 44 * s), "ஸ்டிக்கர்", "Bold", int(26 * s), WHITE)
+    k = kolam(int(190 * s), color=(236, 72, 153))
+    p.im.alpha_composite(k.resize((k.width * SS, k.height * SS)), (int(55 * s * SS), int(78 * s * SS)))
+    for i in range(5):  # glossy shine
+        p.line([((70 + i * 10) * s, 90 * s), ((40 + i * 10) * s, 140 * s)], (255, 255, 255, 120), 3 * s)
+    p.poly([(290 * s, 230 * s), (290 * s, 280 * s), (240 * s, 280 * s)], fill=(230, 230, 236))  # peeled corner
+    p.rect((200 * s, 210 * s, 280 * s, 250 * s), fill=YELLOW, r=int(10 * s))
+    p.text((240 * s, 230 * s), "₹10", "Bold", int(24 * s), INK)
+    if crossed:
+        cross(p, size)
+    return p.img()
+
+
+def ant(p, x, y, s, a=0.0, grain=False):
+    c = (40, 26, 22)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def P(u, v):
+        return (x + (u * ca - v * sa) * s, y + (u * sa + v * ca) * s)
+    for u in (-3, 2, 7):
+        for side in (-1, 1):
+            p.line([P(u, 0), P(u + 3, side * 9), P(u + 1, side * 14)], c, 1.6 * s)
+    for u, r in ((-10, 6), (2, 4), (12, 5)):
+        p.circle(*P(u, 0), r * s, fill=c)
+    p.line([P(15, -2), P(22, -8)], c, 1.4 * s)
+    p.line([P(15, 2), P(22, 8)], c, 1.4 * s)
+    if grain:
+        p.circle(*P(21, 0), 4 * s, fill=KOLAM_WHITE)
+
+
+def ants(size=360):
+    """A line of ants marching right, some carrying flour grains."""
+    p = Pen(size, int(size * .3))
+    s = size / 360
+    for i in range(6):
+        x = 30 + i * 58
+        y = 55 + 12 * math.sin(i * 1.3)
+        ant(p, x * s, y * s, 1.15 * s, a=0.15 * math.sin(i), grain=i % 2 == 0)
+    return p.img()
+
+
+def sparrow(size=200, peck=0.0):
+    p = Pen(size, size)
+    s = size / 200
+    brown, dark, cream = (150, 100, 60), (92, 60, 36), (236, 222, 200)
+    p.line([(70 * s, 165 * s), (64 * s, 190 * s)], (200, 150, 110), 4 * s)
+    p.line([(95 * s, 165 * s), (100 * s, 190 * s)], (200, 150, 110), 4 * s)
+    p.poly([(20 * s, 90 * s), (0, 70 * s), (8 * s, 110 * s), (50 * s, 120 * s)], fill=dark)  # tail
+    p.ellipse((30 * s, 85 * s, 150 * s, 170 * s), fill=brown)
+    p.ellipse((55 * s, 120 * s, 145 * s, 170 * s), fill=cream)
+    p.ellipse((40 * s, 95 * s, 115 * s, 145 * s), fill=dark)
+    for i in range(3):
+        p.line([((50 + i * 18) * s, 110 * s), ((75 + i * 18) * s, 135 * s)], brown, 3 * s)
+    hy = 80 + peck * 55
+    hx = 140 + peck * 12
+    p.circle(hx * s, hy * s, 32 * s, fill=brown)
+    p.ellipse(((hx - 22) * s, (hy - 30) * s, (hx + 18) * s, (hy - 10) * s), fill=(120, 120, 126))  # grey crown
+    p.ellipse(((hx - 8) * s, (hy - 4) * s, (hx + 22) * s, (hy + 22) * s), fill=cream)
+    p.ellipse(((hx - 4) * s, (hy + 14) * s, (hx + 18) * s, (hy + 34) * s), fill=INK)  # black bib
+    p.circle((hx + 10) * s, (hy - 6) * s, 5 * s, fill=INK)
+    p.poly([((hx + 28) * s, (hy - 4) * s), ((hx + 48) * s, (hy + 4 + peck * 6) * s), ((hx + 28) * s, (hy + 8) * s)],
+           fill=(60, 50, 44))
+    return p.img()
+
+
+def sun(size=300):
+    p = Pen(size, size)
+    c = size / 2
+    for k in range(12):
+        a = k * math.pi / 6
+        p.line([(c + math.cos(a) * size * .3, c + math.sin(a) * size * .3),
+                (c + math.cos(a) * size * .46, c + math.sin(a) * size * .46)], (255, 190, 50), size * .045)
+    p.circle(c, c, size * .25, fill=(255, 170, 40))
+    p.circle(c, c, size * .2, fill=(255, 214, 80))
+    return p.img()
+
+
+def brain(size=300):
+    p = Pen(size, size)
+    s = size / 300
+    pink, dark = (246, 150, 170), (200, 90, 120)
+    for cx, cy, r in [(110, 120, 70), (190, 120, 70), (90, 175, 60), (210, 175, 60), (150, 95, 60), (150, 190, 60)]:
+        p.circle(cx * s, cy * s, r * s, fill=pink)
+    p.line([(150 * s, 50 * s), (150 * s, 245 * s)], dark, 6 * s)
+    for pts in [[(80, 110), (105, 130), (95, 160)], [(220, 110), (195, 130), (205, 160)],
+                [(110, 200), (130, 180), (120, 225)], [(190, 200), (170, 180), (180, 225)],
+                [(120, 70), (130, 95)], [(180, 70), (170, 95)]]:
+        p.line([(x * s, y * s) for x, y in pts], dark, 5 * s)
+    for a in (-0.5, 0, 0.5):  # sparkle = focus
+        star(p, (150 + 130 * math.sin(a)) * s, (30 + 40 * abs(a)) * s, 14 * s, YELLOW)
+    return p.img()
+
+
+def bend_figure(p, ox, oy, s=1.0, color=ORANGE):
+    """Simple figure bending down to the floor, with a curved arrow (exercise icon), 100x100 box."""
+    def P(x, y):
+        return (ox + x * s, oy + y * s)
+    p.line([P(30, 90), P(40, 60), P(50, 90)], color, 8 * s)      # legs
+    p.line([P(40, 60), P(70, 40)], color, 9 * s)                  # torso bent forward
+    p.line([P(66, 44), P(76, 80)], color, 7 * s)                  # arm reaching the floor
+    p.circle(*P(80, 32), 10 * s, fill=color)                      # head
+    p.arc((ox + 8 * s, oy + 4 * s, ox + 70 * s, oy + 66 * s), 200, 300, (30, 140, 220), 5 * s)
+
+
+def bg_doorstep():
+    """Village house front in the early morning, wet mud yard in front of the door."""
+    p = Pen(W, H)
+    top, bot = np.array((255, 206, 150)), np.array((176, 214, 232))
+    for y in range(0, 470, 10):  # dawn sky
+        c = tuple(int(v) for v in top + (bot - top) * (1 - y / 470))
+        p.rect((0, y, W, y + 10), fill=c)
+    p.circle(880, 300, 70, fill=(255, 226, 150))
+    p.circle(880, 300, 52, fill=(255, 190, 80))
+    p.rect((0, 470, W, FLOOR), fill=(250, 230, 170))               # lime-washed wall
+    p.poly([(-40, 470), (W + 40, 470), (W - 40, 360), (40, 360)], fill=(176, 70, 40))  # tiled roof
+    for x in range(40, W, 46):
+        p.line([(x, 362), (x - 22 * (x - W / 2) / W * 2, 468)], (150, 56, 30), 4)
+    p.rect((0, 468, W, 486), fill=(90, 50, 30))
+    p.rect((0, FLOOR - 150, W, FLOOR), fill=(214, 120, 80))         # red-oxide thinnai band
+    p.rect((0, FLOOR - 156, W, FLOOR - 144), fill=(180, 96, 62))
+    for x in (60, 480):  # pillars
+        p.rect((x, 486, x + 40, FLOOR - 150), fill=(120, 74, 44))
+    # window
+    p.rect((150, 660, 370, 920), fill=(110, 62, 34))
+    p.rect((166, 676, 354, 904), fill=(40, 92, 110))
+    for i in range(6):
+        p.rect((178 + i * 31, 676, 186 + i * 31, 904), fill=GOLD)
+    # door
+    p.rect((580, 560, 860, FLOOR), fill=(96, 52, 26))
+    p.rect((600, 580, 840, FLOOR), fill=(126, 70, 34))
+    p.rect((716, 580, 724, FLOOR), fill=(80, 42, 20))
+    for y in range(640, FLOOR - 40, 120):
+        p.circle(690, y, 5, fill=GOLD)
+        p.circle(750, y, 5, fill=GOLD)
+    for i in range(8):  # mango-leaf thoranam
+        x = 600 + i * 31
+        p.poly([(x, 570), (x + 14, 570), (x + 7, 630)], fill=(60, 150, 70))
+    p.line([(590, 568), (850, 568)], (200, 150, 60), 4)
+    # wet mud yard (sprinkled with water)
+    p.rect((0, FLOOR, W, H), fill=MUD)
+    p.rect((0, FLOOR, W, FLOOR + 12), fill=(96, 70, 50))
+    r = np.random.default_rng(3)
+    for _ in range(260):
+        x, y = r.uniform(0, W), r.uniform(FLOOR + 20, H)
+        p.circle(x, y, r.uniform(2, 6), fill=(108, 80, 56))
+    # tulsi maadam
+    p.rect((960, FLOOR - 130, 1060, FLOOR + 30), fill=(232, 200, 150))
+    p.rect((960, FLOOR - 70, 1060, FLOOR - 50), fill=(214, 120, 80))
+    for k in range(9):
+        a = math.pi + k * math.pi / 8
+        p.line([(1010, FLOOR - 130), (1010 + math.cos(a) * 60, FLOOR - 140 + math.sin(a) * 90)], (40, 130, 60), 6)
+        p.circle(1010 + math.cos(a) * 60, FLOOR - 140 + math.sin(a) * 90, 10, fill=(50, 150, 70))
+    # finished small kolam at the bottom (under the captions)
+    k = kolam(300)
+    p.im.alpha_composite(k.resize((300 * SS, 120 * SS)), (int((W / 2 - 150) * SS), int(1700 * SS)))
+    return p.img()
+
+
+BACKGROUNDS["doorstep"] = bg_doorstep
+
+_extra_icons_orig2 = _icon
+
+
+def _icon(name, p, ox, oy):  # noqa: F811
+    def paste(img, dx=0, dy=0):
+        p.im.alpha_composite(img, (int((ox + dx) * SS), int((oy + dy) * SS)))
+    if name == "ant":
+        ant(p, ox + 50, oy + 50, 2.6, a=-0.5, grain=True)
+    elif name == "sun":
+        paste(sun(100 * SS))
+    elif name == "bend":
+        bend_figure(p, ox + 2, oy + 2, 0.96)
+    elif name == "brain":
+        paste(brain(100 * SS))
+    elif name == "kolam":
+        paste(kolam(100 * SS, color=(200, 80, 60)))
+    elif name == "bird":
+        paste(sparrow(100 * SS))
+    else:
+        _extra_icons_orig2(name, p, ox, oy)

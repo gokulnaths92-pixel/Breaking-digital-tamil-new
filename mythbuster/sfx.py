@@ -226,3 +226,70 @@ def crickets(duration, seed=13):
 def room_tone(duration, seed=14):
     r = np.random.default_rng(seed)
     return (_lp(r.standard_normal(int(SR * duration)), 400) * 0.006).astype(np.float32)
+
+
+# ------------------------------------------------------------------ kolam at the doorstep
+def flour_trickle(duration, seed=21):
+    """Rice flour running between the fingers onto wet ground: very soft, grainy hiss in strokes."""
+    r = np.random.default_rng(seed)
+    n = int(SR * duration)
+    t = np.arange(n) / SR
+    grains = np.zeros(n)
+    idx = r.choice(n, size=int(duration * 900), replace=False)
+    grains[idx] = r.uniform(-1, 1, len(idx))
+    grains = _bp(grains, 3000, 10000, 2) * 2.5 + _bp(r.standard_normal(n), 2500, 8000) * 0.5
+    strokes = 0.55 + 0.45 * np.sin(2 * np.pi * 0.9 * t + r.uniform(0, 6)) ** 2  # hand moving along the lines
+    env = np.minimum(1, t / 0.15) * np.minimum(1, (duration - t) / 0.3)
+    return _norm(grains * strokes * env, 0.07)
+
+
+def plastic_crinkle(d=0.6, seed=22):
+    """Plastic sticker sheet being shown / handled."""
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(SR * d))
+    t = 0.0
+    while t < d - 0.03:
+        n = int(SR * r.uniform(0.003, 0.012))
+        a = int(t * SR)
+        out[a:a + n] += r.standard_normal(n) * r.uniform(.2, 1) * np.hanning(n)
+        t += r.exponential(0.012)
+    env = np.sin(np.pi * np.arange(len(out)) / len(out)) ** 0.7
+    return _norm(_bp(out, 1800, 9000) * env, 0.3)
+
+
+def sparrow_chirp(seed=0):
+    """One house-sparrow 'chirrup': two quick down-sweeping syllables with harmonics."""
+    r = np.random.default_rng(seed)
+    out = []
+    for k in range(2):
+        d = r.uniform(0.05, 0.08)
+        t = _t(d)
+        f0 = r.uniform(4200, 5200) - 1800 * t / d + 600 * np.sin(np.pi * t / d)
+        ph = 2 * np.pi * np.cumsum(f0) / SR
+        env = np.sin(np.pi * t / d) ** 1.5
+        s = (np.sin(ph) + 0.3 * np.sin(2 * ph)) * env
+        out.append(s)
+        out.append(np.zeros(int(SR * r.uniform(0.03, 0.06))))
+    return _norm(np.concatenate(out), 0.22)
+
+
+def sparrows(duration, seed=23, density=1.6):
+    """A sparrow chirping now and then (while it is on screen)."""
+    r = np.random.default_rng(seed)
+    out = np.zeros(int(SR * duration) + SR)
+    t = 0.1
+    while t < duration - 0.3:
+        c = sparrow_chirp(int(t * 100) + seed) * r.uniform(0.6, 1)
+        a = int(t * SR)
+        out[a:a + len(c)] += c
+        t += r.exponential(1 / density) + 0.25
+    return out[:int(SR * duration)].astype(np.float32)
+
+
+def morning_air(duration, seed=24):
+    """Open-air morning: faint breeze + a distant bird every few seconds (kept very low)."""
+    r = np.random.default_rng(seed)
+    n = int(SR * duration)
+    breeze = _lp(r.standard_normal(n), 500) * (0.6 + 0.4 * np.sin(np.arange(n) / SR * 2 * np.pi * 0.15)) * 0.008
+    birds = sparrows(duration, seed + 1, density=0.25) * 0.12
+    return (breeze + birds).astype(np.float32)

@@ -142,8 +142,16 @@ def prop_foley(pr, visible):
         return [(t0, foley_fx.mat_unroll())]
     if typ == "lamp":
         return [(t0, foley_fx.flame_whoosh()), (t0, foley_fx.flame_bed(max(0.5, visible)))]
-    if typ == "spot":
+    if typ in ("spot", "ants", "sun", "brain"):
         return []
+    if typ == "kolam" and pr.get("draw"):
+        return [(t0, foley_fx.flour_trickle(pr["draw"]))]
+    if typ == "kolam":
+        return []
+    if typ == "sticker":
+        return [(t0, foley_fx.plastic_crinkle())]
+    if typ == "sparrow":
+        return [(t0 + 0.2, foley_fx.sparrows(max(0.6, visible - 0.3), seed=int(pr["x"])))]
     return [(t0, pop_sfx() * 0.8)]
 
 
@@ -210,6 +218,24 @@ def make_prop(pr):
         return art.glow(pr.get("size", 300), color=(255, 226, 170), strength=0.55)
     if t == "lamp":
         return [art.lamp(pr.get("size", 300), f) for f in (0.9, 1.0, 1.1, 0.95)]
+    if t == "kolam":
+        n = max(2, int(pr["draw"] * 10)) if pr.get("draw") else 1
+        fr = art.kolam(pr.get("size", 420), steps=n, card=pr.get("card", False))
+        fr = fr if isinstance(fr, list) else [fr]
+        if pr.get("squash"):
+            fr = [f.resize((f.width, int(f.height * pr["squash"])), Image.LANCZOS) for f in fr]
+        return fr if len(fr) > 1 else fr[0]
+    if t == "sticker":
+        return art.sticker(pr.get("size", 320), crossed=pr.get("crossed", False))
+    if t == "ants":
+        return art.ants(pr.get("size", 360))
+    if t == "sparrow":
+        fr = [art.sparrow(pr.get("size", 200), k) for k in (0, 0, 0, 0.5, 1, 1, 0.5, 0, 0, 0, 0)]
+        return [f.transpose(Image.FLIP_LEFT_RIGHT) for f in fr] if pr.get("flip") else fr
+    if t == "sun":
+        return art.sun(pr.get("size", 300))
+    if t == "brain":
+        return art.brain(pr.get("size", 300))
     raise ValueError("unknown prop " + t)
 
 
@@ -233,6 +259,16 @@ def make_char(c):
         holding = (lambda s: art.clipper(s)) if c.get("holding") == "clipper" else None
         return art.boy(holding)
     raise ValueError("unknown character " + who)
+
+
+def bent(img, ang, cache={}):
+    """Rotate a character about its feet (bottom centre)."""
+    key = (id(img), ang)
+    if key not in cache:
+        pad = Image.new("RGBA", (img.width * 2, img.height * 2))
+        pad.alpha_composite(img, (img.width // 2, 0))
+        cache[key] = pad.rotate(ang, resample=Image.BICUBIC)
+    return cache[key]
 
 
 def main():
@@ -313,7 +349,9 @@ def main():
                 foley.extend(prop_foley(pr, visible))
         if si == 0 and story.get("opening_impact"):
             foley.append((max(0, scenes and 0 or start), impact()))
-        if sc["bg"] != "outro":  # quiet room tone only (no crickets)
+        if sc["bg"] == "doorstep":  # open air morning, very low
+            foley.append((start, foley_fx.morning_air(t - start)))
+        elif sc["bg"] != "outro":  # quiet room tone only (no crickets)
             foley.append((start, foley_fx.room_tone(t - start)))
         if sc.get("reason"):
             sfx.append((start + 0.1, pop_sfx(0.2)))
@@ -377,6 +415,11 @@ def main():
         # characters (gentle idle bob)
         for k, (c, img) in enumerate(s["chars"]):
             bob = math.sin(ti * 3 + k * 1.7) * 4
+            if c.get("bend"):  # lean forward and back from the feet (drawing a kolam)
+                ang = round(c["bend"] * (0.5 - 0.5 * math.cos(ti * c.get("bend_speed", 2.2))))
+                rot = bent(img, ang)
+                frame.alpha_composite(rot, (int(c["x"] - rot.width / 2), int(CHAR_BASELINE - rot.height / 2)))
+                continue
             frame.alpha_composite(img, (int(c["x"] - img.width / 2), int(CHAR_BASELINE - img.height + bob)))
         if sc["bg"] in ("dark",):
             frame.alpha_composite(dark_vig)
@@ -390,6 +433,14 @@ def main():
                 fl = 0.75 + 0.1 * math.sin(ti * 13) + 0.05 * math.sin(ti * 31)
                 put(frame, glow, p["x"] + 40, p["y"] - 80, alpha=min(1, pt * 2) * fl)
                 img = img[int(ti * 8) % len(img)]
+            elif isinstance(img, list):
+                if p.get("draw"):  # drawn progressively, then stays complete
+                    img = img[min(len(img) - 1, int(pt / p["draw"] * (len(img) - 1)))]
+                    sc_ = 1.0
+                else:
+                    img = img[int(pt * p.get("fps", 8)) % len(img)]
+            if p["type"] == "sun":
+                sc_ *= 1 + 0.04 * math.sin(ti * 2.5)
             if p["type"] == "question":
                 sc_ *= 1 + 0.05 * math.sin(ti * 6)
             x, y = p["x"], p["y"]
