@@ -229,7 +229,10 @@ def make_prop(pr):
         return [art.lamp(pr.get("size", 300), f) for f in (0.9, 1.0, 1.1, 0.95)]
     if t in fable_art.PROPS:
         img = fable_art.PROPS[t](pr.get("size", 300), **pr.get("opts", {}))
-        return img.transpose(Image.FLIP_LEFT_RIGHT) if pr.get("flip") else img
+        if pr.get("flip"):
+            img = [i.transpose(Image.FLIP_LEFT_RIGHT) for i in img] if isinstance(img, list) else \
+                img.transpose(Image.FLIP_LEFT_RIGHT)
+        return img
     if t == "kolam":
         n = max(2, int(pr["draw"] * 10)) if pr.get("draw") else 1
         fr = art.kolam(pr.get("size", 420), steps=n, card=pr.get("card", False))
@@ -473,6 +476,11 @@ def main():
                     y -= abs(math.sin(pt * p["bob"])) * 16
             elif p.get("bob"):
                 y -= abs(math.sin(pt * p["bob"])) * 6
+            if p.get("sway"):  # [ax, ay, speed]: back-and-forth (e.g. crocodile lunging)
+                ax, ay, sp = p["sway"]
+                k = max(0.0, math.sin(pt * sp))
+                x += ax * k
+                y += ay * k
             if p.get("shake") and pt < p.get("shake_t", 1.4):
                 x += math.sin(pt * 55) * p["shake"]
             if p.get("breathe"):
@@ -486,7 +494,8 @@ def main():
                     x += 28 * math.sin(pt * foley_fx.SWEEP_RATE)
             if p["type"] == "dust":
                 sc_ *= 1 + 0.06 * math.sin(ti * 3)
-            put(frame, img, x, y, sc_)
+            al = 1.0 - min(1.0, pt / p["fade_out"]) if p.get("fade_out") else 1.0
+            put(frame, img, x, y, sc_, alpha=al)
         if sc.get("outro"):
             p = ease(lt / 0.5)
             put(frame, outro, W / 2, 900 + (1 - p) * 120, s=0.9 + 0.1 * back_out(lt / 0.5), alpha=p)

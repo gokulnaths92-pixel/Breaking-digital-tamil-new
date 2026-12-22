@@ -216,30 +216,113 @@ def cobra_hood(size=320, mood="normal", mouth="closed", bandage=False, angle=0):
 
 
 # --------------------------------------------------------------------- other props
-def crocodile(size=560, open_=True):
-    s = size / 560
-    p = Pen(size, int(300 * s))
-    g, gd, gl = (96, 146, 70), (70, 112, 52), (176, 196, 110)
-    if open_:  # lower jaw, angled
-        p.poly([(40 * s, 230 * s), (470 * s, 190 * s), (480 * s, 250 * s), (60 * s, 280 * s)], fill=gl, outline=OL, width=OW)
-        for i in range(9):
-            x = 80 + i * 44
-            p.poly([(x * s, (236 - i * 4.5) * s), ((x + 18) * s, (234 - i * 4.5) * s), ((x + 9) * s, (206 - i * 4.5) * s)],
-                   fill=(255, 255, 255), outline=OL, width=2)
-        p.poly([(40 * s, 230 * s), (470 * s, 190 * s), (470 * s, 205 * s), (60 * s, 238 * s)], fill=(170, 40, 50))
-    _e(p, (10 * s, 100 * s, 500 * s, 190 * s), g)  # upper snout
-    for i in range(9):
-        x = 70 + i * 44
-        p.poly([(x * s, 176 * s), ((x + 18) * s, 176 * s), ((x + 9) * s, 206 * s)], fill=(255, 255, 255), outline=OL,
-               width=2)
+def _rotp(pts, c, deg):
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    return [(c[0] + (x - c[0]) * ca - (y - c[1]) * sa, c[1] + (x - c[0]) * sa + (y - c[1]) * ca) for x, y in pts]
+
+
+def crocodile(size=560, open_=True, jaw=None, eyes="angry"):
+    """Crocodile head + back in the water, snout to the left. jaw = opening in degrees (hinged near the eye)."""
+    s = size / 700
+    p = Pen(size, int(430 * s))
+    DY = 100
+    g, gd, gl = (96, 146, 70), (70, 112, 52), (184, 204, 120)
+    jaw = (26 if open_ else 0) if jaw is None else jaw
+    hinge = (470, 172)
+
+    def S(pts):
+        return [(x * s, (y + DY) * s) for x, y in pts]
+    # back with scutes (behind the head)
+    p.poly(S([(470, 150), (530, 136), (620, 140), (690, 168), (690, 214), (470, 214)]), fill=g, outline=OL, width=OW)
+    for k in range(5):
+        x = 500 + k * 38
+        p.poly(S([(x, 146), (x + 16, 116 + k * 3), (x + 32, 146)]), fill=gd, outline=OL, width=3)
+    # mouth inside
+    up_tip, lo_tip = _rotp([(40, 168)], hinge, jaw * 0.45)[0], _rotp([(46, 178)], hinge, -jaw * 0.55)[0]
+    if jaw > 1:
+        p.poly(S([hinge, up_tip, lo_tip]), fill=(170, 40, 56), outline=OL, width=3)
+        p.poly(S([(hinge[0] - 20, hinge[1]), ((up_tip[0] + lo_tip[0]) / 2 + 80, (up_tip[1] + lo_tip[1]) / 2),
+                  (hinge[0] - 60, hinge[1] + 6)]), fill=(230, 110, 120))  # tongue
+    # lower jaw
+    lower = [(46, 172), (470, 160), (488, 214), (70, 210)]
+    teeth_lo = [[(x, 172 - (x - 46) * 0.028), (x + 18, 172 - (x + 18 - 46) * 0.028), (x + 9, 148 - (x - 46) * 0.028)]
+                for x in range(80, 440, 44)]
+    lr = -jaw * 0.55
+    for t in teeth_lo:
+        p.poly(S(_rotp(t, hinge, lr)), fill=(255, 255, 255), outline=OL, width=2)
+    p.poly(S(_rotp(lower, hinge, lr)), fill=gl, outline=OL, width=OW)
+    # upper snout (rounded) + teeth
+    ur = jaw * 0.45
+    snout = [(250 + 245 * math.cos(t), 140 + 46 * math.sin(t)) for t in np.linspace(math.pi * 0.5, math.pi * 2.45, 60)]
+    teeth_up = [[(x, 172), (x + 18, 172), (x + 9, 200)] for x in range(70, 440, 44)]
+    for t in teeth_up:
+        p.poly(S(_rotp(t, hinge, ur)), fill=(255, 255, 255), outline=OL, width=2)
+    p.poly(S(_rotp(snout + [(470, 186), (250, 186)], hinge, ur)), fill=g, outline=OL, width=OW)
     for x, y in ((120, 130), (190, 124), (260, 122), (330, 126)):
-        p.ellipse(((x - 14) * s, (y - 8) * s, (x + 14) * s, (y + 8) * s), fill=gd)
-    p.circle(30 * s, 128 * s, 6 * s, fill=OL)
-    _c(p, 420 * s, 92 * s, 52 * s, g)           # eye bump
-    _e(p, (388 * s, 64 * s, 452 * s, 116 * s), (240, 220, 80), 4)
-    p.ellipse((414 * s, 66 * s, 426 * s, 114 * s), fill=OL)
-    p.line([(380 * s, 60 * s), (460 * s, 74 * s)], OL, 6 * s)  # angry brow
+        p.poly(S(_rotp([(x - 14, y), (x, y - 8), (x + 14, y), (x, y + 8)], hinge, ur)), fill=gd)
+    nx, ny = _rotp([(30, 118)], hinge, ur)[0]
+    _c(p, nx * s, (ny + DY) * s, 16 * s, g, 4)
+    p.circle(nx * s, (ny + DY) * s, 5 * s, fill=OL)
+    # eye on top of the head
+    _c(p, 440 * s, (104 + DY) * s, 56 * s, g)
+    _e(p, (406 * s, (74 + DY) * s, 474 * s, (130 + DY) * s), (240, 220, 80), 4)
+    if eyes == "dizzy":
+        for r in (24, 14, 5):
+            p.arc(((440 - r) * s, (102 - r + DY) * s, (440 + r) * s, (102 + r + DY) * s), 0, 300, OL, 3 * s)
+    else:
+        p.ellipse((434 * s, (76 + DY) * s, 446 * s, (128 + DY) * s), fill=OL)
+        p.line([(398 * s, (72 + DY) * s), (480 * s, (86 + DY) * s)], OL, 6 * s)  # angry brow
     return p.img()
+
+
+def croc_snap(size=560):
+    """Frames of the jaw snapping open and shut."""
+    return [crocodile(size, jaw=j) for j in (4, 14, 26, 32, 26, 14, 4, 0)]
+
+
+def splash_fx(size=420):
+    """Water burst: drops flying up and out."""
+    p = Pen(size, size)
+    s = size / 420
+    c = (170, 220, 230)
+    for k in range(11):
+        a = math.pi + k * math.pi / 10
+        r = 150 + 40 * (k % 2)
+        x, y = 210 + math.cos(a) * r, 330 + math.sin(a) * r * 1.2
+        p.circle(x * s, y * s, (18 - (k % 3) * 4) * s, fill=c, outline=OL, width=3)
+    p.poly([(60 * s, 400 * s), (120 * s, 250 * s), (170 * s, 360 * s), (210 * s, 200 * s), (250 * s, 360 * s),
+            (300 * s, 250 * s), (360 * s, 400 * s)], fill=(120, 196, 210), outline=OL, width=4)
+    return p.img()
+
+
+def bubbles(size=200):
+    p = Pen(size, size)
+    s = size / 200
+    for x, y, r in ((60, 160, 18), (110, 110, 14), (80, 60, 10), (140, 40, 8), (150, 150, 12)):
+        p.circle(x * s, y * s, r * s, outline=(220, 244, 250), width=3)
+    return p.img()
+
+
+def dizzy(size=220, phase=0.0):
+    p = Pen(size, int(size * .5))
+    s = size / 220
+    for k in range(4):
+        a = phase + k * math.pi / 2
+        art.star(p, (110 + 80 * math.cos(a)) * s, (55 + 24 * math.sin(a)) * s, 15 * s, (255, 224, 80))
+    return p.img()
+
+
+def dizzy_spin(size=220):
+    return [dizzy(size, k * math.pi / 8) for k in range(4)]
+
+
+def ghost_cobra(size=420):
+    """Faint cobra shadow standing behind a person."""
+    img = cobra_hood(size, mood="cold", mouth="smirk")
+    a = img.getchannel("A").point(lambda v: int(v * 0.35))
+    img.putalpha(a)
+    return img
 
 
 def ripple(size=640):
@@ -522,4 +605,5 @@ art.BACKGROUNDS.update({"desert": bg_desert, "desert_dark": lambda: bg_desert(Tr
 PROPS = {"hen": hen, "cobra_lying": cobra_lying, "cobra_coiled": cobra_coiled, "cobra_hood": cobra_hood,
          "crocodile": crocodile, "ripple": ripple, "cactus": cactus, "nest": nest, "spine_bits": spine_bits,
          "bowl": bowl, "stone": stone, "tear": tear, "dots": dots, "think": think, "zzz": zzz, "hit": hit,
-         "herb": herb, "flash": flash}
+         "herb": herb, "flash": flash, "croc_snap": croc_snap, "splash_fx": splash_fx, "bubbles": bubbles,
+         "dizzy_spin": dizzy_spin, "ghost_cobra": ghost_cobra}

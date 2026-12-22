@@ -449,3 +449,12 @@ def story_bed(n, seed=43):
         note = (np.sin(2 * np.pi * f * tn) + 0.25 * np.sin(2 * np.pi * 3 * f * tn)) * np.exp(-tn * 3.5)
         box[a:a + nl] += note[:max(0, n - a)]
     return (pad + box * 0.018).astype(np.float32)
+
+
+def jaw_clack(seed=44):
+    """Crocodile jaws snapping shut: hard click + low thump."""
+    r = np.random.default_rng(seed)
+    t = _t(0.25)
+    click = _bp(r.standard_normal(len(t)), 900, 5000) * np.exp(-t * 90)
+    thump = np.sin(2 * np.pi * 120 * t) * np.exp(-t * 35) * 0.7
+    return _norm(click + thump, 0.4)

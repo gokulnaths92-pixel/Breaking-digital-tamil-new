@@ -153,7 +153,7 @@ def boy():
     return p.img()
 
 
-def anna():
+def anna(mood="happy"):
     p = Pen(302, 613)
     p.ellipse((84, 584, 148, 613), fill=SHOE)
     p.ellipse((154, 584, 218, 613), fill=SHOE)
@@ -176,16 +176,62 @@ def anna():
     p.ellipse((82, 34, 220, 164), fill=SKIN)
     p.d.chord([76 * art.SS, 4 * art.SS, 224 * art.SS, 110 * art.SS], 180, 360, fill=HAIR)
     p.poly([(84, 54), (150, 44), (216, 54), (216, 70), (150, 54), (84, 70)], fill=HAIR)
-    _brow(p, 114, 142, 64)
-    _brow(p, 160, 188, 64)
-    _eyes(p, 129, 174, 88, 7)
-    p.ellipse((126, 104, 153, 118), fill=HAIR)                  # mustache
-    p.ellipse((149, 104, 176, 118), fill=HAIR)
-    p.arc((132, 112, 170, 134), 30, 150, MOUTH, 4)
+    if mood == "sad":
+        p.line([(112, 70), (142, 62)], INK, 4)
+        p.line([(160, 62), (190, 70)], INK, 4)
+        _eyes(p, 129, 174, 90, 6)
+        p.circle(118, 104, 5, fill=(120, 196, 240))
+        p.ellipse((126, 106, 153, 120), fill=HAIR)
+        p.ellipse((149, 106, 176, 120), fill=HAIR)
+        p.arc((134, 126, 168, 144), 210, 330, MOUTH, 4)
+    else:
+        _brow(p, 114, 142, 64)
+        _brow(p, 160, 188, 64)
+        _eyes(p, 129, 174, 88, 7)
+        p.ellipse((126, 104, 153, 118), fill=HAIR)                  # mustache
+        p.ellipse((149, 104, 176, 118), fill=HAIR)
+        p.arc((132, 112, 170, 134), 30, 150, MOUTH, 4)
     return p.img()
 
 
-CHARACTERS = {"thatha": thatha, "patti": patti, "boy": boy, "anna": anna}
+PURPLE, PURPLE_D, PANTS = (124, 74, 176), (96, 54, 140), (52, 56, 72)
+
+
+def friend():
+    """The 'cobra-like' friend: purple shirt, trousers, side-parted hair, half-lidded smug look."""
+    p = Pen(302, 613)
+    p.ellipse((88, 588, 148, 613), fill=(30, 30, 36))
+    p.ellipse((154, 588, 214, 613), fill=(30, 30, 36))
+    p.rect((86, 360, 148, 596), fill=PANTS)
+    p.rect((154, 360, 216, 596), fill=PANTS)
+    p.rect((86, 360, 216, 420), fill=PANTS)
+    _arm(p, (66, 268), (34, 370), 26, 20)
+    _arm(p, (236, 268), (268, 370), 26, 20)
+    p.rect((134, 150, 170, 190), fill=SKIN)
+    p.rect((46, 168, 256, 278), fill=PURPLE, r=26)
+    p.rect((82, 168, 220, 384), fill=PURPLE, r=30)
+    p.rect((82, 168, 220, 320), fill=PURPLE)
+    p.poly([(132, 170), (151, 210), (170, 170)], fill=(240, 236, 228))  # collar
+    p.line([(151, 210), (151, 380)], PURPLE_D, 3)
+    p.rect((82, 372, 220, 388), fill=(40, 30, 30))                     # belt
+    p.rect((140, 372, 162, 388), fill=GOLD)
+    p.circle(82, 98, 12, fill=SKIN)
+    p.circle(220, 98, 12, fill=SKIN)
+    p.ellipse((84, 30, 218, 166), fill=SKIN)
+    p.d.chord([80 * art.SS, 8 * art.SS, 222 * art.SS, 104 * art.SS], 180, 360, fill=HAIR)  # side-parted hair
+    p.poly([(82, 58), (120, 28), (190, 22), (222, 52), (222, 66), (128, 52), (84, 76)], fill=HAIR)
+    p.line([(112, 76), (142, 72)], INK, 4)
+    p.line([(160, 72), (190, 76)], INK, 4)
+    for x in (128, 174):                                   # half-lidded eyes
+        p.circle(x, 92, 7, fill=INK)
+        p.rect((x - 10, 80, x + 10, 91), fill=SKIN)
+        p.line([(x - 10, 91), (x + 10, 91)], INK, 3)
+    p.arc((140, 112, 178, 130), 10, 120, MOUTH, 4)         # smirk
+    return p.img()
+
+
+CHARACTERS = {"thatha": thatha, "patti": patti, "boy": boy, "anna": anna,
+              "anna_sad": lambda: anna("sad"), "friend": friend}
 
 if __name__ == "__main__":
     out = os.path.join(art.ROOT, "assets", "characters")
