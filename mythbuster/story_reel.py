@@ -22,6 +22,7 @@ import art
 from make_video import SR, music_bed, tts, whoosh
 import sfx as foley_fx
 import fable_art
+import atmosphere as atmo
 
 ROOT = art.ROOT
 W, H, FPS = art.W, art.H, 30
@@ -128,7 +129,7 @@ def prop_foley(pr, visible):
             name, dl, g = e[0], e[1] if len(e) > 1 else 0, e[2] if len(e) > 2 else 1
             out.append((t0 + dl, getattr(foley_fx, name)(*e[3:]) * g))
         return out
-    if typ in fable_art.PROPS:
+    if typ in fable_art.PROPS or typ == "burst":
         return []
     if typ == "broom" and pr.get("sweep"):
         return [(t0, foley_fx.broom_sweeping(max(0.5, visible)))]
@@ -276,6 +277,17 @@ def make_char(c):
     raise ValueError("unknown character " + who)
 
 
+SHADOW_AT = {"hen": 0.47, "cobra_lying": 0.2, "cobra_crawl": 0.2, "cobra_coiled": 0.46, "cobra_hood": 0.47,
+             "bowl": 0.42, "nest": 0.3}
+
+
+def rotated(img, ang, cache={}):
+    key = (id(img), ang)
+    if key not in cache:
+        cache[key] = img.rotate(ang, expand=True, resample=Image.BICUBIC)
+    return cache[key]
+
+
 def bent(img, ang, cache={}):
     """Rotate a character about its feet (bottom centre)."""
     key = (id(img), ang)
@@ -357,6 +369,7 @@ def main():
                 pr["_t"] = L["start"] + frac * (L["end"] - L["start"])
             else:
                 pr["_t"] = start - 1
+            pr["_t"] += pr.get("delay", 0)
             if "until" in pr:
                 u = pr["until"]
                 Lu = lines[min(int(u), len(lines) - 1)]
@@ -412,6 +425,8 @@ def main():
 
     # ------------------------------------------------ pre-render layers
     print("Drawing scenes...")
+    film = story.get("film", False)
+    ATM = atmo.Atmosphere() if film else None
     bgs = {}
     brand = art.brand_tag()
     outro = art.outro_card()
@@ -422,9 +437,14 @@ def main():
         sc = s["spec"]
         if sc["bg"] not in bgs:
             bgs[sc["bg"]] = art.BACKGROUNDS[sc["bg"]]()
+            if film and sc["bg"] != "outro":  # slight depth of field: background softer than characters
+                bgs[sc["bg"]] = atmo.depth_blur(bgs[sc["bg"]], 1.4)
         s["bg"] = bgs[sc["bg"]]
         s["chars"] = [(c, make_char(c)) for c in sc.get("chars", [])]
-        s["props"] = [(p, make_prop(p)) for p in sc.get("props", [])]
+        s["props"] = [(p, make_prop(p)) for p in sc.get("props", []) if p["type"] != "burst"]
+        s["bursts"] = [atmo.Burst(p["kind"], p["x"], p["y"], p["_t"], n=p.get("n", 24), seed=k + 17 * len(scenes),
+                                  floor=p.get("floor"), spread=p.get("spread"), scale=p.get("scale", 1.0))
+                       for k, p in enumerate(sc.get("props", [])) if p["type"] == "burst"]
         s["topic"] = art.topic_pill(sc["topic"]) if sc.get("topic") else None
         if sc.get("reason"):
             s["stamp"] = art.reason_stamp(sc["reason"])
@@ -467,15 +487,36 @@ def main():
             if p["type"] == "question":
                 sc_ *= 1 + 0.05 * math.sin(ti * 6)
             x, y = p["x"], p["y"]
+            lift = 0.0
             if p.get("move"):  # eased move [dx, dy, seconds]
                 dx, dy, md = p["move"]
-                e = ease(pt / md) if p.get("ease", True) else min(1, pt / md)
+                if p.get("move_ease") == "bounce":
+                    e = atmo.bounce(pt / md)
+                else:
+                    e = ease(pt / md) if p.get("ease", True) else min(1, pt / md)
                 x += dx * e
                 y += dy * e
+                if p.get("arc"):  # thrown: parabola from gravity
+                    q = min(1, pt / md)
+                    y -= 4 * p["arc"] * q * (1 - q)
                 if p.get("bob") and pt < md:  # little hops while walking
-                    y -= abs(math.sin(pt * p["bob"])) * 16
+                    lift = abs(math.sin(pt * p["bob"])) * 16
             elif p.get("bob"):
-                y -= abs(math.sin(pt * p["bob"])) * 6
+                lift = abs(math.sin(pt * p["bob"])) * 6
+            y -= lift
+            if p.get("lunge"):  # [dx, dy, seconds]: one strike out and back
+                ldx, ldy, ld = p["lunge"]
+                q = min(1, pt / ld)
+                k = math.sin(math.pi * q) ** 0.6 if q < 1 else 0
+                x += ldx * k
+                y += ldy * k
+            if p.get("gravity"):  # [g, floor_y]: falls and settles
+                g, fl = p["gravity"]
+                y = min(fl, y + 0.5 * g * pt * pt)
+            if p.get("rot_anim"):  # [a0, a1, seconds] with bounce (falling over)
+                a0, a1, rd = p["rot_anim"]
+                ang = int(round(a0 + (a1 - a0) * atmo.bounce(pt / rd)))
+                img = rotated(img, ang)
             if p.get("sway"):  # [ax, ay, speed]: back-and-forth (e.g. crocodile lunging)
                 ax, ay, sp = p["sway"]
                 k = max(0.0, math.sin(pt * sp))
@@ -495,7 +536,16 @@ def main():
             if p["type"] == "dust":
                 sc_ *= 1 + 0.06 * math.sin(ti * 3)
             al = 1.0 - min(1.0, pt / p["fade_out"]) if p.get("fade_out") else 1.0
+            if film and p["type"] in SHADOW_AT:
+                base_img = img
+                gy = p.get("ground", y + lift + base_img.height * SHADOW_AT[p["type"]] * sc_)
+                draw_w = base_img.width * (0.55 if p["type"] != "cobra_hood" else 0.7) * sc_
+                atmo.draw_shadow(frame, x, gy, draw_w, lift)
             put(frame, img, x, y, sc_, alpha=al)
+        for b in s["bursts"]:
+            b.draw(frame, ti)
+        if film:
+            ATM.draw(frame, sc["bg"], ti)
         if sc.get("outro"):
             p = ease(lt / 0.5)
             put(frame, outro, W / 2, 900 + (1 - p) * 120, s=0.9 + 0.1 * back_out(lt / 0.5), alpha=p)
@@ -527,7 +577,7 @@ def main():
                         cap_cache[text] = art.caption(text)
                     cs = back_out((ti - a) / 0.18) * 0.12 + 0.88 if ti - a < 0.18 else 1
                     put(frame, cap_cache[text], W / 2, 1440, s=cs)
-        return frame.convert("RGB")
+        return ATM.post(frame, sc["bg"], int(ti * FPS)) if film else frame.convert("RGB")
 
     if args.stills:
         os.makedirs(os.path.join(ROOT, "output", "stills"), exist_ok=True)

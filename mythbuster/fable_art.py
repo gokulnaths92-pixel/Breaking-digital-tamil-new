@@ -129,10 +129,12 @@ def _snake_eye(p, x, y, r, mood="normal"):
                OL, 4)
 
 
-def cobra_lying(size=520, mood="normal", spines=False, bandage=False, tear=False):
+def cobra_lying(size=520, mood="normal", spines=False, bandage=False, tear=False, phase=0.0):
     s = size / 520
     p = Pen(size, int(200 * s))
-    pts = [((20 + i * 5.4) * s, (128 + 14 * math.sin(i / 9)) * s) for i in range(76)]
+    amp = 14 if phase == 0 else 16
+    pts = [((20 + i * 5.4) * s, (128 + amp * math.sin(i / 9 + phase) * (0.35 + 0.65 * min(1, (76 - i) / 20 + 0.0))) * s)
+           for i in range(76)]
     _tube(p, pts, 34 * s)
     hx, hy = 455 * s, 104 * s
     p.line([pts[-1], (hx - 30 * s, hy + 8 * s)], OL, 34 * s + OW * 2)
@@ -156,6 +158,11 @@ def cobra_lying(size=520, mood="normal", spines=False, bandage=False, tear=False
             x, y = pts[i]
             p.rect((x - 9 * s, y - 22 * s, x + 9 * s, y + 22 * s), fill=(250, 248, 240), outline=OL, width=3)
     return p.img()
+
+
+def cobra_crawl(size=520, **kw):
+    """Slithering frames: a travelling body wave (tail to head) for forward motion."""
+    return [cobra_lying(size, phase=k * 2 * math.pi / 8, **kw) for k in range(8)]
 
 
 def _coils(p, s, cx, base):
@@ -602,7 +609,7 @@ def bg_river():
 art.BACKGROUNDS.update({"desert": bg_desert, "desert_dark": lambda: bg_desert(True), "hut": bg_hut,
                         "mountain": bg_mountain, "river": bg_river})
 
-PROPS = {"hen": hen, "cobra_lying": cobra_lying, "cobra_coiled": cobra_coiled, "cobra_hood": cobra_hood,
+PROPS = {"hen": hen, "cobra_lying": cobra_lying, "cobra_crawl": cobra_crawl, "cobra_coiled": cobra_coiled, "cobra_hood": cobra_hood,
          "crocodile": crocodile, "ripple": ripple, "cactus": cactus, "nest": nest, "spine_bits": spine_bits,
          "bowl": bowl, "stone": stone, "tear": tear, "dots": dots, "think": think, "zzz": zzz, "hit": hit,
          "herb": herb, "flash": flash, "croc_snap": croc_snap, "splash_fx": splash_fx, "bubbles": bubbles,
