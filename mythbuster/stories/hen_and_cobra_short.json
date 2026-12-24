@@ -1,0 +1,1130 @@
+{
+ "title": "கோழியும் நாகமும்",
+ "music": "story",
+ "audio_files": [
+  "assets/voice/cobra/1.wav",
+  "assets/voice/cobra/2.wav",
+  "assets/voice/cobra/3.wav",
+  "assets/voice/cobra/4.wav"
+ ],
+ "scenes": [
+  {
+   "bg": "desert",
+   "zoom": [
+    1.0,
+    1.06
+   ],
+   "props": [
+    {
+     "type": "cactus",
+     "x": 338,
+     "y": 983,
+     "at": -1,
+     "size": 513
+    },
+    {
+     "type": "cobra_crawl",
+     "x": 92,
+     "y": 1166,
+     "at": 0,
+     "size": 675,
+     "move": [
+      470,
+      0,
+      3.0
+     ],
+     "until": 1,
+     "pop": false,
+     "sfx": [
+      [
+       "slither",
+       0,
+       1,
+       3.0
+      ]
+     ],
+     "ease": false,
+     "fps": 9
+    },
+    {
+     "type": "cobra_lying",
+     "x": 562,
+     "y": 1176,
+     "at": 1,
+     "size": 675,
+     "opts": {
+      "mood": "sad",
+      "spines": true
+     },
+     "shake": 10,
+     "sfx": [
+      [
+       "hiss",
+       0,
+       0.8,
+       0.8
+      ]
+     ]
+    },
+    {
+     "type": "tear",
+     "x": 786,
+     "y": 1215,
+     "at": 1.58,
+     "size": 50,
+     "drift": [
+      0,
+      14
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "ஒரு நாள், ஒரு {நாகப்பாம்பு} கள்ளிச்செடி மேல ஊர்ந்து போச்சு.",
+     "audio": [
+      0,
+      0.0,
+      3.31
+     ]
+    },
+    {
+     "text": "கூர்மையான {முள்ளு} குத்தி, அதோட உடம்பெல்லாம் கிழிஞ்சு போச்சு.",
+     "audio": [
+      0,
+      3.78,
+      7.12
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "desert",
+   "props": [
+    {
+     "type": "cobra_lying",
+     "x": 304,
+     "y": 1176,
+     "at": -1,
+     "size": 675,
+     "opts": {
+      "mood": "sad",
+      "spines": true,
+      "tear": true
+     }
+    },
+    {
+     "type": "hen",
+     "x": 1279,
+     "y": 1020,
+     "size": 405,
+     "at": 0,
+     "breathe": true,
+     "move": [
+      -470,
+      0,
+      2.2
+     ],
+     "bob": 9,
+     "pop": false,
+     "sfx": [
+      [
+       "footsteps",
+       0,
+       1,
+       2.2
+      ],
+      [
+       "cluck",
+       2.2,
+       1
+      ]
+     ],
+     "opts": {
+      "flip": true
+     }
+    },
+    {
+     "type": "bubble",
+     "text": "ஏன் யார்கிட்டயும் {உதவி கேட்கல?}",
+     "x": 560,
+     "y": 640,
+     "at": 0.5,
+     "tail": "right",
+     "width": 520,
+     "until": 0.5
+    },
+    {
+     "type": "dots",
+     "x": 405,
+     "y": 980,
+     "at": 0.54,
+     "size": 200,
+     "sfx": []
+    },
+    {
+     "type": "burst",
+     "kind": "dust",
+     "x": 680,
+     "y": 1270,
+     "at": 0,
+     "delay": 2.2,
+     "n": 8,
+     "floor": 1290
+    }
+   ],
+   "lines": [
+    {
+     "text": "அப்போ ஒரு {கோழி} அதைப் பார்த்து பக்கத்துல வந்துச்சு.",
+     "audio": [
+      0,
+      11.23,
+      14.06
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "hut",
+   "zoom": [
+    1.0,
+    1.05
+   ],
+   "props": [
+    {
+     "type": "nest",
+     "x": 629,
+     "y": 1220,
+     "at": -1,
+     "size": 567
+    },
+    {
+     "type": "cobra_lying",
+     "x": 607,
+     "y": 1175,
+     "at": 0,
+     "size": 594,
+     "opts": {
+      "mood": "sad",
+      "spines": true
+     },
+     "until": 0.55,
+     "pop": false
+    },
+    {
+     "type": "cobra_lying",
+     "x": 607,
+     "y": 1175,
+     "at": 0.55,
+     "size": 594,
+     "opts": {
+      "mood": "normal"
+     },
+     "until": 0.5,
+     "pop": false
+    },
+    {
+     "type": "hen",
+     "x": 226,
+     "y": 1020,
+     "size": 405,
+     "at": 0,
+     "breathe": true,
+     "sfx": [
+      [
+       "wing_flap",
+       0.2,
+       1
+      ]
+     ],
+     "opts": {}
+    },
+    {
+     "type": "spine_bits",
+     "x": 461,
+     "y": 1300,
+     "at": 0.5,
+     "size": 240,
+     "until": 0.5,
+     "sfx": [
+      [
+       "crumbs_scatter",
+       0,
+       0.5
+      ]
+     ],
+     "gravity": [
+      900,
+      1300
+     ]
+    },
+    {
+     "type": "cobra_coiled",
+     "x": 652,
+     "y": 1060,
+     "at": 0.5,
+     "size": 405,
+     "opts": {
+      "mood": "closed"
+     },
+     "sfx": [
+      [
+       "mat_unroll",
+       0,
+       0.8
+      ]
+     ]
+    },
+    {
+     "type": "bowl",
+     "x": 920,
+     "y": 1240,
+     "at": 0.54,
+     "size": 229,
+     "sfx": [
+      [
+       "plate_set",
+       0,
+       0.5
+      ]
+     ]
+    },
+    {
+     "type": "zzz",
+     "x": 820,
+     "y": 930,
+     "at": 0.74,
+     "size": 140,
+     "drift": [
+      6,
+      -10
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "கோழி அதை {வீட்டுக்கு} தூக்கிட்டு போய், ஒவ்வொரு {முள்ளையும்} மெதுவா எடுத்துச்சு.",
+     "audio": [
+      0,
+      20.35,
+      24.5
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "river",
+   "props": [
+    {
+     "type": "cobra_coiled",
+     "x": 786,
+     "y": 1152,
+     "at": -1,
+     "size": 405,
+     "opts": {
+      "mood": "normal",
+      "bandage": true
+     },
+     "shake": 6,
+     "shake_t": 8
+    },
+    {
+     "type": "croc_snap",
+     "x": 470,
+     "y": 1150,
+     "size": 640,
+     "flip": true,
+     "at": 0.35,
+     "move": [
+      0,
+      -90,
+      0.5
+     ],
+     "pop": false,
+     "fps": 10,
+     "sway": [
+      60,
+      -10,
+      3.2
+     ],
+     "until": 1.33,
+     "sfx": [
+      [
+       "splash",
+       0,
+       1
+      ],
+      [
+       "growl",
+       0.6,
+       0.8
+      ],
+      [
+       "growl",
+       2.6,
+       0.6
+      ],
+      [
+       "jaw_clack",
+       1.1,
+       0.9
+      ],
+      [
+       "jaw_clack",
+       1.9,
+       0.9
+      ],
+      [
+       "jaw_clack",
+       2.7,
+       0.9
+      ],
+      [
+       "jaw_clack",
+       3.5000000000000004,
+       0.9
+      ],
+      [
+       "jaw_clack",
+       4.3,
+       0.9
+      ],
+      [
+       "jaw_clack",
+       5.1,
+       0.9
+      ]
+     ]
+    },
+    {
+     "type": "splash_fx",
+     "x": 430,
+     "y": 1060,
+     "size": 380,
+     "at": 0.35,
+     "until": 0.95
+    },
+    {
+     "type": "hen",
+     "x": -220,
+     "y": 1020,
+     "size": 405,
+     "at": 1.0,
+     "breathe": true,
+     "move": [
+      340,
+      0,
+      1.0
+     ],
+     "bob": 14,
+     "pop": false,
+     "sfx": [
+      [
+       "wing_flap",
+       0,
+       1
+      ],
+      [
+       "footsteps",
+       0,
+       1,
+       1.0
+      ]
+     ]
+    },
+    {
+     "type": "stone",
+     "x": 170,
+     "y": 1000,
+     "size": 110,
+     "at": 1.22,
+     "move": [
+      218,
+      40,
+      0.4
+     ],
+     "until": 1.33,
+     "sfx": [
+      [
+       "throw_whoosh",
+       0,
+       1
+      ],
+      [
+       "thud",
+       0.35,
+       1
+      ]
+     ],
+     "arc": 120
+    },
+    {
+     "type": "hit",
+     "x": 388,
+     "y": 1030,
+     "size": 230,
+     "at": 1.33,
+     "until": 1.55
+    },
+    {
+     "type": "crocodile",
+     "x": 470,
+     "y": 1060,
+     "size": 640,
+     "flip": true,
+     "opts": {
+      "jaw": 0,
+      "eyes": "dizzy"
+     },
+     "at": 1.33,
+     "until": 1.62,
+     "pop": false,
+     "shake": 8,
+     "shake_t": 0.6
+    },
+    {
+     "type": "dizzy_spin",
+     "x": 388,
+     "y": 930,
+     "size": 220,
+     "at": 1.36,
+     "fps": 8,
+     "until": 1.85
+    },
+    {
+     "type": "crocodile",
+     "x": 470,
+     "y": 1060,
+     "size": 640,
+     "flip": true,
+     "opts": {
+      "jaw": 0,
+      "eyes": "dizzy"
+     },
+     "at": 1.62,
+     "pop": false,
+     "move": [
+      -60,
+      110,
+      1.3
+     ],
+     "fade_out": 1.3,
+     "sfx": [
+      [
+       "splash",
+       0.1,
+       0.7
+      ]
+     ]
+    },
+    {
+     "type": "splash_fx",
+     "x": 430,
+     "y": 1080,
+     "size": 300,
+     "at": 1.66,
+     "until": 1.9
+    },
+    {
+     "type": "bubbles",
+     "x": 440,
+     "y": 1110,
+     "size": 180,
+     "at": 1.8,
+     "drift": [
+      0,
+      -30
+     ]
+    },
+    {
+     "type": "ripple",
+     "x": 470,
+     "y": 1140,
+     "size": 720,
+     "at": 0.35
+    },
+    {
+     "type": "burst",
+     "kind": "drop",
+     "x": 420,
+     "y": 1050,
+     "at": 0.35,
+     "n": 34,
+     "floor": 1180
+    },
+    {
+     "type": "burst",
+     "kind": "debris",
+     "x": 388,
+     "y": 1030,
+     "at": 1.33,
+     "n": 14,
+     "floor": 1180
+    },
+    {
+     "type": "burst",
+     "kind": "spark",
+     "x": 388,
+     "y": 1030,
+     "at": 1.33,
+     "n": 10
+    },
+    {
+     "type": "burst",
+     "kind": "drop",
+     "x": 420,
+     "y": 1090,
+     "at": 1.62,
+     "delay": 0.15,
+     "n": 22,
+     "floor": 1180,
+     "scale": 0.7
+    },
+    {
+     "type": "burst",
+     "kind": "bubble",
+     "x": 420,
+     "y": 1090,
+     "at": 1.8,
+     "n": 14
+    }
+   ],
+   "lines": [
+    {
+     "text": "சில நாள் கழிச்சு, ஆத்தங்கரையில ஒரு பெரிய {முதலை} நாகத்தை கிட்டத்தட்ட பிடிச்சிடுச்சு!",
+     "audio": [
+      0,
+      47.52,
+      53.62
+     ]
+    },
+    {
+     "text": "ஒரு {கல்லை} எடுத்து, முதலை மேல பாய்ஞ்சு, அதை {விரட்டி அடிச்சுது}!",
+     "audio": [
+      0,
+      56.27,
+      60.47
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "desert",
+   "props": [
+    {
+     "type": "cobra_hood",
+     "x": 304,
+     "y": 954,
+     "at": 0.0,
+     "size": 405,
+     "breathe": true,
+     "sfx": [
+      [
+       "hiss",
+       0.2,
+       0.5,
+       0.7
+      ]
+     ]
+    },
+    {
+     "type": "hen",
+     "x": 786,
+     "y": 1020,
+     "size": 405,
+     "at": 0.0,
+     "breathe": true,
+     "sfx": [
+      [
+       "cluck",
+       0.2,
+       1
+      ]
+     ],
+     "opts": {
+      "flip": true,
+      "eye": "closed"
+     }
+    },
+    {
+     "type": "bubble",
+     "text": "வா, உன்னை {வீட்டுல} கொண்டு போய் விடுறேன்!",
+     "x": 600,
+     "y": 640,
+     "at": 0.1,
+     "tail": "right",
+     "width": 520
+    }
+   ],
+   "lines": [
+    {
+     "text": "வா, உன்னை வீட்டுல கொண்டு போய் விடுறேன்னு கோழி {சிரிச்சுது}.",
+     "audio": [
+      0,
+      75.47,
+      79.06
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "desert_dark",
+   "zoom": [
+    1.0,
+    1.12
+   ],
+   "zoom_c": [
+    620,
+    1050
+   ],
+   "props": [
+    {
+     "type": "hen",
+     "x": 719,
+     "y": 1020,
+     "size": 405,
+     "at": 0,
+     "breathe": true,
+     "until": 1.5,
+     "move": [
+      67,
+      0,
+      1.2
+     ],
+     "bob": 9,
+     "sfx": [
+      [
+       "footsteps",
+       0,
+       1,
+       1.2
+      ]
+     ]
+    },
+    {
+     "type": "cobra_hood",
+     "x": 304,
+     "y": 954,
+     "at": 0,
+     "size": 405,
+     "opts": {
+      "mood": "cold",
+      "mouth": "smirk"
+     },
+     "until": 1.35,
+     "pop": false
+    },
+    {
+     "type": "cobra_hood",
+     "x": 420,
+     "y": 934,
+     "at": 1.35,
+     "size": 405,
+     "opts": {
+      "mood": "angry",
+      "mouth": "open",
+      "angle": -28
+     },
+     "pop": false,
+     "until": 1.62,
+     "sfx": [
+      [
+       "bite",
+       0,
+       1
+      ],
+      [
+       "hiss",
+       0,
+       0.8,
+       0.6
+      ]
+     ],
+     "lunge": [
+      260,
+      -20,
+      0.55
+     ]
+    },
+    {
+     "type": "flash",
+     "x": 786,
+     "y": 920,
+     "at": 1.45,
+     "size": 500,
+     "until": 1.75
+    },
+    {
+     "type": "hit",
+     "x": 786,
+     "y": 930,
+     "at": 1.45,
+     "size": 200,
+     "until": 1.8
+    },
+    {
+     "type": "hen",
+     "x": 808,
+     "y": 1060,
+     "size": 405,
+     "at": 1.5,
+     "breathe": true,
+     "pop": false,
+     "sfx": [
+      [
+       "thud",
+       0.25,
+       1
+      ]
+     ],
+     "opts": {
+      "eye": "shut_tight",
+      "angle": 0
+     },
+     "rot_anim": [
+      0,
+      -80,
+      0.7
+     ],
+     "move": [
+      10,
+      110,
+      0.7
+     ],
+     "move_ease": "bounce",
+     "ground": 1290
+    },
+    {
+     "type": "cobra_hood",
+     "x": 338,
+     "y": 954,
+     "at": 1.62,
+     "size": 405,
+     "opts": {
+      "mood": "cold",
+      "mouth": "smirk"
+     },
+     "pop": false
+    },
+    {
+     "type": "tear",
+     "x": 758,
+     "y": 1180,
+     "at": 1.62,
+     "size": 46,
+     "drift": [
+      0,
+      10
+     ]
+    },
+    {
+     "type": "burst",
+     "kind": "feather",
+     "x": 800,
+     "y": 950,
+     "at": 1.5,
+     "n": 22
+    },
+    {
+     "type": "burst",
+     "kind": "dust",
+     "x": 800,
+     "y": 1280,
+     "at": 1.5,
+     "delay": 0.45,
+     "n": 12,
+     "floor": 1300
+    }
+   ],
+   "lines": [
+    {
+     "text": "ஆனா அது {திரும்பின உடனே}…",
+     "audio": [
+      0,
+      79.78,
+      81.17
+     ]
+    },
+    {
+     "text": "நாகம் பாய்ஞ்சு, அதோட {கழுத்துல கொத்திடுச்சு}!",
+     "audio": [
+      0,
+      81.45,
+      84.82
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "desert_dark",
+   "zoom": [
+    1.12,
+    1.2
+   ],
+   "zoom_c": [
+    700,
+    1100
+   ],
+   "props": [
+    {
+     "type": "hen",
+     "x": 786,
+     "y": 1210,
+     "size": 405,
+     "at": -1,
+     "breathe": true,
+     "opts": {
+      "eye": "sad",
+      "tear": true,
+      "angle": -80
+     }
+    },
+    {
+     "type": "cobra_hood",
+     "x": 338,
+     "y": 954,
+     "at": -1,
+     "size": 405,
+     "opts": {
+      "mood": "cold",
+      "mouth": "smirk"
+     }
+    }
+   ],
+   "lines": [
+    {
+     "text": "ஏன்…? உனக்காக நான் செஞ்சதெல்லாம்… {மறந்துட்டியா?}",
+     "audio": [
+      1,
+      0.0,
+      5.08
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "desert_dark",
+   "zoom": [
+    1.0,
+    1.15
+   ],
+   "zoom_c": [
+    480,
+    950
+   ],
+   "props": [
+    {
+     "type": "hen",
+     "x": 780,
+     "y": 1210,
+     "size": 405,
+     "at": -1,
+     "breathe": true,
+     "opts": {
+      "eye": "sad",
+      "tear": true,
+      "angle": -80
+     }
+    },
+    {
+     "type": "cobra_hood",
+     "x": 383,
+     "y": 884,
+     "at": -1,
+     "size": 513,
+     "opts": {
+      "mood": "cold",
+      "mouth": "smirk"
+     },
+     "breathe": true,
+     "sfx": [
+      [
+       "hiss",
+       0.0,
+       0.4,
+       1.0
+      ]
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "ஆனா சொல்லு… நான் எப்போவாவது உன்கிட்ட {உதவி கேட்டேனா?}",
+     "audio": [
+      2,
+      5.75,
+      8.98
+     ]
+    },
+    {
+     "text": "நீ செஞ்சதெல்லாம்… {நீ செய்யணும்னு} ஆசைப்பட்டதால தான்.",
+     "audio": [
+      2,
+      10.09,
+      14.09
+     ]
+    }
+   ],
+   "chars": []
+  },
+  {
+   "bg": "home",
+   "chars": [
+    {
+     "who": "anna",
+     "x": 320
+    },
+    {
+     "who": "friend",
+     "x": 770
+    }
+   ],
+   "props": [
+    {
+     "type": "ghost_cobra",
+     "x": 930,
+     "y": 860,
+     "size": 360,
+     "at": 0.45,
+     "sfx": [
+      [
+       "hiss",
+       0,
+       0.35,
+       0.8
+      ]
+     ]
+    },
+    {
+     "type": "chip",
+     "icon": "clock",
+     "label": "நேரம்",
+     "x": 150,
+     "y": 450,
+     "at": 0.6,
+     "move": [
+      500,
+      0,
+      1.0
+     ],
+     "size": 130
+    },
+    {
+     "type": "chip",
+     "icon": "dove",
+     "label": "நிம்மதி",
+     "x": 330,
+     "y": 450,
+     "at": 0.68,
+     "move": [
+      470,
+      0,
+      1.0
+     ],
+     "size": 130
+    },
+    {
+     "type": "chip",
+     "icon": "heart",
+     "label": "சந்தோஷம்",
+     "x": 510,
+     "y": 450,
+     "at": 0.772,
+     "move": [
+      440,
+      0,
+      1.0
+     ],
+     "size": 130
+    }
+   ],
+   "lines": [
+    {
+     "text": "வாழ்க்கையில இந்த {நாகம் மாதிரி} ஆட்களை நீங்களும் சந்திப்பீங்க.",
+     "audio": [
+      3,
+      5.6,
+      9.51
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "home",
+   "chars": [
+    {
+     "who": "patti",
+     "x": 250
+    },
+    {
+     "who": "anna",
+     "x": 540
+    },
+    {
+     "who": "boy",
+     "x": 830
+    }
+   ],
+   "props": [
+    {
+     "type": "chip",
+     "icon": "heart",
+     "label": "அன்பு",
+     "x": 300,
+     "y": 470,
+     "at": 0.3
+    },
+    {
+     "type": "chip",
+     "icon": "shield",
+     "label": "கவனம்",
+     "x": 780,
+     "y": 470,
+     "at": 1.45
+    }
+   ],
+   "lines": [
+    {
+     "text": "அதனால, உங்க {அன்பை} எப்பவும் விட்டுடாதீங்க.",
+     "audio": [
+      3,
+      28.71,
+      32.43
+     ]
+    },
+    {
+     "text": "ஆனா {யாருக்காக மலை ஏறுறீங்கன்னு} மட்டும் கவனமா இருங்க.",
+     "audio": [
+      3,
+      33.36,
+      37.61
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "outro",
+   "outro": true,
+   "props": [],
+   "lines": [
+    {
+     "text": "{பிரேக்கிங் டிஜிட்டல் தமிழை} ஃபாலோ பண்ணுங்க!",
+     "audio": [
+      3,
+      41.65,
+      44.05
+     ]
+    }
+   ],
+   "chars": []
+  }
+ ],
+ "film": true,
+ "speed": 1.15
+}

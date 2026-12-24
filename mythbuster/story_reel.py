@@ -311,8 +311,16 @@ def main():
     os.makedirs(cache, exist_ok=True)
     voice = story.get("voice", {})
     sources = []
+    speed = story.get("speed", 1.0)
     for f in story.get("audio_files", []):
-        with wave.open(os.path.join(ROOT, f)) as w:
+        src = os.path.join(ROOT, f)
+        if speed != 1.0:  # pitch-preserving time stretch
+            fast = os.path.join(cache, "fast_%s_%s.wav" % (speed, f.replace("/", "_")))
+            if not os.path.exists(fast):
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-filter:a", "atempo=%s" % speed,
+                                "-ac", "1", "-ar", str(SR), fast], check=True)
+            src = fast
+        with wave.open(src) as w:
             pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
             if w.getnchannels() == 2:
                 pcm = pcm.reshape(-1, 2).mean(axis=1)
@@ -324,6 +332,7 @@ def main():
     def line_audio(ln):
         if "audio" in ln:
             i, a, b = ln["audio"]
+            a, b = a / speed, b / speed
             clip = sources[i][int(max(0, a - 0.04) * SR):int((b + 0.08) * SR)].copy()
             r = int(0.02 * SR)
             clip[:r] *= np.linspace(0, 1, r)
