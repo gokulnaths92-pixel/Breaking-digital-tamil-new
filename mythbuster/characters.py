@@ -230,7 +230,58 @@ def friend():
     return p.img()
 
 
-CHARACTERS = {"thatha": thatha, "patti": patti, "boy": boy, "anna": anna,
+LUNGI, LUNGI_D, TOWEL, BEARD = (64, 110, 84), (40, 78, 58), (236, 226, 200), (40, 30, 28)
+
+
+def stranger(mood="stern"):
+    """Rough-looking man: beard, messy hair, checked lungi, towel on the shoulder, banian."""
+    p = Pen(302, 613)
+    p.ellipse((84, 588, 146, 613), fill=(70, 50, 40))
+    p.ellipse((156, 588, 218, 613), fill=(70, 50, 40))
+    p.rect((112, 520, 136, 592), fill=SKIN_D if "SKIN_D" in globals() else (120, 74, 50))
+    p.rect((166, 520, 190, 592), fill=SKIN_D if "SKIN_D" in globals() else (120, 74, 50))
+    p.rect((78, 350, 224, 540), fill=LUNGI)
+    for x in range(78, 224, 24):
+        p.rect((x, 350, x + 8, 540), fill=LUNGI_D)
+    for y in range(358, 540, 26):
+        p.rect((78, y, 224, y + 7), fill=LUNGI_D)
+    p.rect((78, 344, 224, 362), fill=LUNGI)
+    _arm(p, (64, 262), (26, 372), 30, 22)
+    _arm(p, (238, 262), (276, 372), 30, 22)
+    p.rect((132, 148, 172, 192), fill=SKIN)
+    p.rect((56, 170, 246, 290), fill=(232, 232, 226), r=30)   # banian
+    p.rect((86, 170, 216, 360), fill=(232, 232, 226), r=26)
+    p.rect((86, 170, 216, 320), fill=(232, 232, 226))
+    p.ellipse((116, 166, 188, 214), fill=SKIN)
+    p.poly([(60, 176), (126, 168), (220, 300), (196, 326), (92, 214), (56, 220)], fill=TOWEL)  # towel
+    for k in range(3):
+        p.line([(80 + k * 20, 180 + k * 6), (150 + k * 22, 270 + k * 8)], (210, 120, 90), 3)
+    # head: messy hair, thick beard
+    p.ellipse((72, 0, 230, 140), fill=HAIR)
+    for x in range(78, 230, 22):
+        p.poly([(x, 40), (x + 12, -6), (x + 22, 40)], fill=HAIR)
+    p.circle(80, 98, 13, fill=SKIN)
+    p.circle(222, 98, 13, fill=SKIN)
+    p.ellipse((82, 34, 220, 164), fill=SKIN)
+    p.poly([(84, 60), (150, 46), (218, 60), (218, 76), (150, 60), (84, 76)], fill=HAIR)
+    p.d.chord([84 * art.SS, 70 * art.SS, 218 * art.SS, 196 * art.SS], 0, 180, fill=BEARD)
+    p.ellipse((120, 100, 182, 124), fill=BEARD)
+    if mood == "kind":
+        p.arc((118, 58, 144, 74), 200, 340, INK, 5)
+        p.arc((160, 58, 186, 74), 200, 340, INK, 5)
+        p.arc((112, 74, 142, 98), 200, 340, INK, 4)
+        p.arc((160, 74, 190, 98), 200, 340, INK, 4)
+        p.ellipse((128, 124, 176, 146), fill=(240, 240, 236))
+        p.arc((128, 118, 176, 148), 20, 160, MOUTH, 4)
+    else:
+        p.line([(112, 70), (144, 78)], INK, 7)
+        p.line([(160, 78), (192, 70)], INK, 7)
+        _eyes(p, 129, 174, 90, 6)
+        p.line([(136, 136), (168, 136)], MOUTH, 4)
+    return p.img()
+
+
+CHARACTERS = {"stranger": stranger, "stranger_kind": lambda: stranger("kind"), "thatha": thatha, "patti": patti, "boy": boy, "anna": anna,
               "anna_sad": lambda: anna("sad"), "friend": friend}
 
 if __name__ == "__main__":

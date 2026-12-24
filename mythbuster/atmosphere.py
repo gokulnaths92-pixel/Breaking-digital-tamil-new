@@ -197,6 +197,8 @@ CONFIG = {
     "hut": dict(motes=30, mote_col=(255, 220, 160), candle=(960, 548), grade=(1.07, 0.98, 0.88)),
     "river": dict(fireflies=14, shimmer=True, fog=(990, 70, (240, 200, 210)), grade=(1.03, 0.97, 0.98)),
     "mountain": dict(motes=16, mote_col=(255, 230, 230), fog=(820, 90, (240, 220, 235)), grade=(1.0, 0.95, 1.02)),
+    "river_storm": dict(rain=110, lightning=True, fog=(880, 90, (170, 180, 200)), grade=(0.9, 0.95, 1.06)),
+    "doorstep_rain": dict(rain=80, grade=(0.95, 0.97, 1.05)),
     "home": dict(motes=24, mote_col=(255, 236, 190), shafts=True, grade=(1.04, 1.0, 0.95)),
     "doorstep": dict(motes=18, mote_col=(255, 236, 190), grade=(1.04, 1.0, 0.95)),
 }
@@ -225,6 +227,26 @@ class Atmosphere:
         c = CONFIG.get(bg)
         if not c:
             return
+        if c.get("rain"):
+            if not hasattr(self, "rain"):
+                r = np.random.default_rng(3)
+                self.rain = (r.uniform(-200, W + 200, 160), r.uniform(0, H, 160), r.uniform(1500, 2100, 160),
+                             r.uniform(30, 60, 160))
+                drop = Image.new("RGBA", (12, 70), (0, 0, 0, 0))
+                from PIL import ImageDraw
+                ImageDraw.Draw(drop).line([(10, 0), (2, 70)], fill=(210, 225, 240, 150), width=3)
+                self.drop = drop
+            xs, ys, vs, _ = self.rain
+            for i in range(c["rain"]):
+                y = (ys[i] + t * vs[i]) % (H + 100) - 80
+                x = (xs[i] - (y + 80) * 0.12) % (W + 40) - 20
+                if 0 <= x < W - 12 and 0 <= y < H - 70:
+                    frame.alpha_composite(self.drop, (int(x), int(y)))
+        if c.get("lightning"):
+            ph = t % 6.0
+            if ph < 0.25 and int(ph * 20) % 2 == 0:
+                flash = Image.new("RGBA", frame.size, (235, 240, 255, 70))
+                frame.alpha_composite(flash)
         if c.get("shafts"):
             if self.shafts is None:
                 self.shafts = _alpha_levels(_sun_shafts(), 8)

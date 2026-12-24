@@ -274,12 +274,128 @@ def crocodile(size=560, open_=True, jaw=None, eyes="angry"):
     # eye on top of the head
     _c(p, 440 * s, (104 + DY) * s, 56 * s, g)
     _e(p, (406 * s, (74 + DY) * s, 474 * s, (130 + DY) * s), (240, 220, 80), 4)
-    if eyes == "dizzy":
+    if eyes in ("kind", "sad", "happy"):
+        if eyes == "happy":
+            p.arc((414 * s, (86 + DY) * s, 466 * s, (126 + DY) * s), 200, 340, OL, 6 * s)
+        else:
+            p.circle(442 * s, (104 + DY) * s, 13 * s, fill=OL)
+            p.circle(447 * s, (98 + DY) * s, 4.5 * s, fill=(255, 255, 255))
+            if eyes == "sad":
+                p.line([(404 * s, (80 + DY) * s), (476 * s, (66 + DY) * s)], OL, 6 * s)
+                p.poly(S([(420, 136), (412, 160), (428, 160)]), fill=TEAR)
+                p.circle(420 * s, (160 + DY) * s, 8 * s, fill=TEAR)
+            else:
+                p.arc((404 * s, (52 + DY) * s, 480 * s, (92 + DY) * s), 200, 340, OL, 5 * s)  # soft raised brow
+        if jaw <= 1:  # gentle smile along the jaw line
+            p.arc((300 * s, (130 + DY) * s, 470 * s, (190 + DY) * s), 20, 80, OL, 5 * s)
+        p.ellipse((380 * s, (150 + DY) * s, 416 * s, (166 + DY) * s), fill=(214, 140, 120))  # blush
+    elif eyes == "dizzy":
         for r in (24, 14, 5):
             p.arc(((440 - r) * s, (102 - r + DY) * s, (440 + r) * s, (102 + r + DY) * s), 0, 300, OL, 3 * s)
     else:
         p.ellipse((434 * s, (76 + DY) * s, 446 * s, (128 + DY) * s), fill=OL)
         p.line([(398 * s, (72 + DY) * s), (480 * s, (86 + DY) * s)], OL, 6 * s)  # angry brow
+    return p.img()
+
+
+def croc_swim(size=560, eyes="kind", chick_on=False):
+    """Swimming frames: body bobs and the tail-side water ripples."""
+    out = []
+    for k in range(6):
+        im = crocodile(size, jaw=0, eyes=eyes)
+        if chick_on:
+            c = chick(int(size * 0.26), eye="happy")
+            im.alpha_composite(c, (int(im.width * 0.74), int(im.height * 0.08)))
+        dy = int(6 * math.sin(k * math.pi / 3))
+        f = Image.new("RGBA", (im.width, im.height + 14), (0, 0, 0, 0))
+        f.alpha_composite(im, (0, 7 + dy))
+        out.append(f)
+    return out
+
+
+YEL, YEL_D = (255, 214, 72), (240, 176, 40)
+
+
+def chick(size=160, eye="open", flip=False, angle=0, tear=False, beak_open=False):
+    s = size / 160
+    p = Pen(int(160 * s), int(170 * s))
+
+    def S(*v):
+        return tuple(x * s for x in v)
+    for x in (66, 94):
+        p.line([S(x, 140), S(x, 162)], LEG, 5 * s)
+        for dx in (-8, 0, 8):
+            p.line([S(x, 162), S(x + dx, 168)], LEG, 4 * s)
+    _e(p, S(22, 64, 134, 148), YEL)          # body
+    _c(p, *S(96, 52, 38), YEL)               # head
+    p.ellipse(S(70, 64, 124, 100), fill=YEL)
+    for dx in (-6, 6):                       # tuft
+        p.line([S(94, 16), S(94 + dx, 4)], OL, 3 * s)
+    _e(p, S(36, 92, 92, 134), YEL_D, 4)      # wing
+    if beak_open:
+        p.poly([S(128, 46), S(152, 50), S(128, 56)], fill=BEAK, outline=OL, width=3)
+        p.poly([S(128, 60), S(148, 66), S(128, 68)], fill=BEAK, outline=OL, width=3)
+    else:
+        p.poly([S(128, 48), S(154, 58), S(128, 66)], fill=BEAK, outline=OL, width=3)
+    p.ellipse(S(88, 66, 110, 78), fill=BLUSH)
+    if eye == "happy":
+        p.arc(S(100, 34, 124, 54), 200, 340, OL, 4 * s)
+    elif eye == "scared":
+        _e(p, S(100, 30, 126, 62), (255, 255, 255), 3)
+        p.circle(*S(113, 47, 5), fill=OL)
+        p.line([S(98, 26), S(124, 20)], OL, 4 * s)
+    else:
+        p.circle(*S(112, 44, 7), fill=OL)
+        p.circle(*S(114, 41, 2.5), fill=(255, 255, 255))
+    if tear:
+        p.circle(*S(104, 66, 5), fill=TEAR)
+    img = p.img()
+    if flip:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    return _rot(img, angle)
+
+
+def chick_float(size=160):
+    """Chick bobbing and spinning in flood water (frames)."""
+    out = []
+    for k in range(8):
+        c = chick(size, eye="scared", beak_open=True, angle=int(14 * math.sin(k * math.pi / 4)))
+        f = Image.new("RGBA", (c.width, c.height + 20), (0, 0, 0, 0))
+        f.alpha_composite(c, (0, 10 + int(8 * math.sin(k * math.pi / 4))))
+        out.append(f)
+    return out
+
+
+def wave(size=700, phase=0.0):
+    """A big rolling flood wave crest."""
+    s = size / 700
+    p = Pen(size, int(260 * s))
+    pts = [(x * s, (150 + 40 * math.sin(x / 70 + phase)) * s) for x in range(0, 701, 10)]
+    p.poly(pts + [(700 * s, 260 * s), (0, 260 * s)], fill=(58, 98, 112), outline=OL, width=4)
+    for x in range(0, 700, 140):
+        cx = (x + 60 + 30 * math.sin(phase)) * s
+        cy = (150 + 40 * math.sin((x + 60) / 70 + phase)) * s
+        p.arc((cx - 40 * s, cy - 30 * s, cx + 40 * s, cy + 30 * s), 180, 330, (230, 244, 248), 6 * s)
+    return p.img()
+
+
+def wave_roll(size=700):
+    return [wave(size, k * math.pi / 4) for k in range(8)]
+
+
+def umbrella(size=360, stick=380):
+    s = size / 360
+    p = Pen(size, int((stick + 30) * s))
+    p.line([(180 * s, 120 * s), (180 * s, stick * s)], (60, 44, 40), 8 * s)
+    p.arc((180 * s, (stick - 30) * s, 220 * s, (stick + 20) * s), 0, 180, (60, 44, 40), 8 * s)
+    p.d.chord([10 * s * art.SS, 20 * s * art.SS, 350 * s * art.SS, 260 * s * art.SS], 180, 360,
+              fill=(38, 40, 54), outline=OL, width=int(OW * art.SS))
+    for x in (68, 124, 180, 236, 292):
+        p.line([(180 * s, 24 * s), (x * s, 138 * s)], (70, 74, 96), 3 * s)
+    for k in range(6):
+        x0 = 10 + k * 56.7
+        p.arc((x0 * s, 124 * s, (x0 + 56.7) * s, 152 * s), 0, 180, OL, 4 * s)
+    p.circle(180 * s, 18 * s, 8 * s, fill=(60, 44, 40))
     return p.img()
 
 
@@ -606,6 +722,35 @@ def bg_river():
     return p.img()
 
 
+def bg_river_storm():
+    p = Pen(W, H)
+    _grad(p, 0, 900, (50, 56, 76), (110, 118, 136))
+    for cx, cy, r in ((180, 300, 150), (420, 250, 190), (720, 320, 170), (960, 260, 150), (560, 420, 160)):
+        p.circle(cx, cy, r, fill=(78, 84, 104))
+        p.circle(cx + 40, cy + 40, r * 0.8, fill=(92, 98, 118))
+    p.poly([(0, 900), (0, 820), (240, 800), (460, 850), (760, 800), (1080, 830), (1080, 900)], fill=(70, 66, 84))
+    p.rect((0, 900, W, 1230), fill=(54, 88, 100))
+    for y in range(930, 1220, 46):
+        for x in range((y * 11) % 180, W, 210):
+            p.arc((x, y - 14, x + 90, y + 14), 200, 340, (150, 186, 196), 6)
+    p.rect((0, 1220, W, H), fill=(110, 82, 74))
+    p.rect((0, 1220, W, 1236), fill=(86, 60, 56))
+    r = np.random.default_rng(9)
+    for _ in range(70):
+        x, y = r.uniform(0, W), r.uniform(1260, H)
+        p.ellipse((x - 26, y - 5, x + 26, y + 5), fill=(80, 110, 120))  # puddles
+    return p.img()
+
+
+def bg_doorstep_rain():
+    im = art.BACKGROUNDS["doorstep"]().convert("RGB")
+    arr = np.asarray(im, np.float32)
+    arr[:350] = np.linspace([96, 102, 120], [140, 146, 160], 350)[:, None, :]  # overcast sky, no sun
+    arr *= np.array([0.66, 0.7, 0.8])
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8)).convert("RGBA")
+
+
+art.BACKGROUNDS.update({"river_storm": bg_river_storm, "doorstep_rain": bg_doorstep_rain})
 art.BACKGROUNDS.update({"desert": bg_desert, "desert_dark": lambda: bg_desert(True), "hut": bg_hut,
                         "mountain": bg_mountain, "river": bg_river})
 
@@ -613,4 +758,5 @@ PROPS = {"hen": hen, "cobra_lying": cobra_lying, "cobra_crawl": cobra_crawl, "co
          "crocodile": crocodile, "ripple": ripple, "cactus": cactus, "nest": nest, "spine_bits": spine_bits,
          "bowl": bowl, "stone": stone, "tear": tear, "dots": dots, "think": think, "zzz": zzz, "hit": hit,
          "herb": herb, "flash": flash, "croc_snap": croc_snap, "splash_fx": splash_fx, "bubbles": bubbles,
-         "dizzy_spin": dizzy_spin, "ghost_cobra": ghost_cobra}
+         "dizzy_spin": dizzy_spin, "ghost_cobra": ghost_cobra, "croc_swim": croc_swim, "chick": chick,
+         "chick_float": chick_float, "wave_roll": wave_roll, "umbrella": umbrella}

@@ -1,0 +1,678 @@
+{
+ "title": "முதலையின் மனசு",
+ "music": "story",
+ "film": true,
+ "audio_files": [
+  "assets/voice/croc/lines16/01.wav",
+  "assets/voice/croc/lines16/02.wav",
+  "assets/voice/croc/lines16/03.wav",
+  "assets/voice/croc/lines16/04.wav",
+  "assets/voice/croc/lines16/05.wav",
+  "assets/voice/croc/lines16/06.wav",
+  "assets/voice/croc/lines16/07.wav",
+  "assets/voice/croc/lines16/08.wav",
+  "assets/voice/croc/lines16/09.wav",
+  "assets/voice/croc/lines16/10.wav",
+  "assets/voice/croc/lines16/11.wav",
+  "assets/voice/croc/lines16/12.wav",
+  "assets/voice/croc/lines16/13.wav",
+  "assets/voice/croc/lines16/14.wav"
+ ],
+ "scenes": [
+  {
+   "bg": "river",
+   "lines": [
+    {
+     "text": "ஒரு ஆத்தங்கரை கிராமத்துல, எல்லாரும் ஒரு வயசான {முதலையைப்} பார்த்து பயந்தாங்க!",
+     "audio": [
+      0,
+      0.0,
+      5.48
+     ]
+    },
+    {
+     "text": "அதோட {பெரிய பல்லு}, கரடுமுரடான தோல்… யாருமே அது பக்கத்துல போக மாட்டாங்க.",
+     "audio": [
+      1,
+      0.0,
+      5.28
+     ]
+    }
+   ],
+   "zoom": [
+    1.0,
+    1.12
+   ],
+   "zoom_c": [
+    640,
+    1050
+   ],
+   "props": [
+    {
+     "type": "crocodile",
+     "x": 640,
+     "y": 1105,
+     "size": 560,
+     "opts": {
+      "jaw": 0,
+      "eyes": "kind"
+     },
+     "at": 0.15,
+     "move": [
+      0,
+      -40,
+      0.8
+     ],
+     "breathe": true,
+     "sfx": [
+      [
+       "splash",
+       0,
+       0.5
+      ]
+     ],
+     "until": 1
+    },
+    {
+     "type": "crocodile",
+     "x": 640,
+     "y": 1065,
+     "size": 560,
+     "opts": {
+      "jaw": 16,
+      "eyes": "kind"
+     },
+     "at": 1,
+     "pop": false
+    },
+    {
+     "type": "ripple",
+     "x": 640,
+     "y": 1170,
+     "size": 640,
+     "at": 0.15
+    },
+    {
+     "type": "hen",
+     "x": 330,
+     "y": 1190,
+     "size": 300,
+     "opts": {
+      "eye": "sad",
+      "brow": "worried"
+     },
+     "at": 0.45,
+     "move": [
+      -40,
+      0,
+      0.6
+     ],
+     "shake": 3
+    }
+   ]
+  },
+  {
+   "bg": "river",
+   "lines": [
+    {
+     "text": "குஞ்சே! அந்த முதலை பக்கம் போகாதே… அது {ரொம்ப கெட்டது!}",
+     "audio": [
+      2,
+      0.0,
+      4.26
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "crocodile",
+     "x": 800,
+     "y": 1085,
+     "size": 460,
+     "opts": {
+      "jaw": 0,
+      "eyes": "kind"
+     }
+    },
+    {
+     "type": "ripple",
+     "x": 800,
+     "y": 1170,
+     "size": 520
+    },
+    {
+     "type": "hen",
+     "x": 260,
+     "y": 1180,
+     "size": 340,
+     "opts": {
+      "eye": "sad",
+      "brow": "worried",
+      "beak_open": true
+     },
+     "shake": 3,
+     "sfx": [
+      [
+       "cluck",
+       0,
+       0.8
+      ]
+     ]
+    },
+    {
+     "type": "chick",
+     "x": 470,
+     "y": 1260,
+     "size": 170,
+     "at": 0,
+     "bob": 6
+    }
+   ]
+  },
+  {
+   "bg": "river_storm",
+   "lines": [
+    {
+     "text": "ஒரு நாள், திடீர்னு {பெரிய மழை!} ஆறு பொங்கி வந்துச்சு!",
+     "audio": [
+      3,
+      0.0,
+      3.32
+     ]
+    },
+    {
+     "text": "குட்டிக் குஞ்சு {தண்ணியில} அடிச்சுட்டு போச்சு!",
+     "audio": [
+      4,
+      0.0,
+      2.96
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "wave_roll",
+     "x": 300,
+     "y": 1080,
+     "size": 900,
+     "fps": 8,
+     "move": [
+      500,
+      0,
+      3.5
+     ],
+     "ease": false
+    },
+    {
+     "type": "chick_float",
+     "x": 260,
+     "y": 1090,
+     "size": 150,
+     "at": 1,
+     "fps": 6,
+     "move": [
+      520,
+      20,
+      2.6
+     ],
+     "ease": false
+    },
+    {
+     "type": "burst",
+     "kind": "drop",
+     "x": 260,
+     "y": 1100,
+     "at": 1,
+     "n": 26,
+     "floor": 1210
+    },
+    {
+     "type": "wave_roll",
+     "x": 540,
+     "y": 1200,
+     "size": 1200,
+     "fps": 7,
+     "at": 0.4
+    }
+   ]
+  },
+  {
+   "bg": "river_storm",
+   "lines": [
+    {
+     "text": "என் குஞ்சு! யாராவது {காப்பாத்துங்க!}",
+     "audio": [
+      5,
+      0.0,
+      2.44
+     ]
+    }
+   ],
+   "zoom": [
+    1.0,
+    1.08
+   ],
+   "zoom_c": [
+    400,
+    1100
+   ],
+   "props": [
+    {
+     "type": "chick_float",
+     "x": 820,
+     "y": 1060,
+     "size": 130,
+     "fps": 6,
+     "drift": [
+      12,
+      0
+     ]
+    },
+    {
+     "type": "hen",
+     "x": 260,
+     "y": 1260,
+     "size": 340,
+     "opts": {
+      "eye": "sad",
+      "brow": "worried",
+      "beak_open": true,
+      "tear": true
+     },
+     "shake": 5,
+     "shake_t": 3,
+     "sfx": [
+      [
+       "wing_flap",
+       0.2,
+       0.7
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "river_storm",
+   "lines": [
+    {
+     "text": "எல்லாரும் பயந்து ஓடினாங்க. ஆனா அந்த {முதலை மட்டும்} தண்ணிக்குள்ள பாய்ஞ்சுது!",
+     "audio": [
+      6,
+      0.0,
+      5.08
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "chick_float",
+     "x": 760,
+     "y": 1060,
+     "size": 130,
+     "fps": 6
+    },
+    {
+     "type": "croc_swim",
+     "x": 1200,
+     "y": 1110,
+     "size": 520,
+     "fps": 6,
+     "at": 0.45,
+     "move": [
+      -420,
+      -10,
+      1.6
+     ]
+    },
+    {
+     "type": "splash_fx",
+     "x": 1000,
+     "y": 1080,
+     "size": 360,
+     "at": 0.45,
+     "until": 0.75,
+     "sfx": [
+      [
+       "splash",
+       0,
+       1
+      ]
+     ]
+    },
+    {
+     "type": "burst",
+     "kind": "drop",
+     "x": 980,
+     "y": 1080,
+     "at": 0.45,
+     "n": 30,
+     "floor": 1210
+    },
+    {
+     "type": "hen",
+     "x": 180,
+     "y": 1270,
+     "size": 280,
+     "opts": {
+      "eye": "sad",
+      "brow": "worried"
+     },
+     "shake": 3
+    }
+   ]
+  },
+  {
+   "bg": "river",
+   "lines": [
+    {
+     "text": "குஞ்சை மெதுவா தன் {முதுகுல} ஏத்தி, பத்திரமா கரைக்கு கொண்டு வந்துச்சு.",
+     "audio": [
+      7,
+      0.0,
+      4.68
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "croc_swim",
+     "x": 860,
+     "y": 1090,
+     "size": 520,
+     "fps": 6,
+     "opts": {
+      "chick_on": true
+     },
+     "move": [
+      -300,
+      20,
+      3.0
+     ],
+     "sfx": [
+      [
+       "water_lap",
+       0,
+       0.4,
+       3
+      ]
+     ]
+    },
+    {
+     "type": "ripple",
+     "x": 700,
+     "y": 1170,
+     "size": 600
+    },
+    {
+     "type": "hen",
+     "x": 170,
+     "y": 1190,
+     "size": 300,
+     "opts": {
+      "eye": "sad",
+      "brow": "worried"
+     },
+     "at": 0.5
+    }
+   ]
+  },
+  {
+   "bg": "river",
+   "lines": [
+    {
+     "text": "நான் உன்னை {தப்பா நினைச்சுட்டேன்}… என்னை மன்னிச்சிடு.",
+     "audio": [
+      8,
+      0.0,
+      4.31
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "crocodile",
+     "x": 740,
+     "y": 1090,
+     "size": 500,
+     "opts": {
+      "jaw": 0,
+      "eyes": "kind"
+     },
+     "breathe": true
+    },
+    {
+     "type": "ripple",
+     "x": 740,
+     "y": 1170,
+     "size": 560
+    },
+    {
+     "type": "hen",
+     "x": 260,
+     "y": 1180,
+     "size": 340,
+     "opts": {
+      "eye": "sad",
+      "tear": true
+     },
+     "breathe": true
+    },
+    {
+     "type": "chick",
+     "x": 440,
+     "y": 1260,
+     "size": 160,
+     "opts": {
+      "eye": "happy"
+     },
+     "bob": 5
+    }
+   ]
+  },
+  {
+   "bg": "river",
+   "lines": [
+    {
+     "text": "பரவாயில்லை. எல்லாரும் என் பல்லைத்தான் பார்க்குறாங்க… என் {மனசை} யாரும் பார்க்கல.",
+     "audio": [
+      9,
+      0.0,
+      6.2
+     ]
+    }
+   ],
+   "zoom": [
+    1.05,
+    1.18
+   ],
+   "zoom_c": [
+    700,
+    1060
+   ],
+   "props": [
+    {
+     "type": "crocodile",
+     "x": 740,
+     "y": 1090,
+     "size": 500,
+     "opts": {
+      "jaw": 0,
+      "eyes": "kind"
+     },
+     "until": 0.5
+    },
+    {
+     "type": "crocodile",
+     "x": 740,
+     "y": 1090,
+     "size": 500,
+     "opts": {
+      "jaw": 0,
+      "eyes": "sad"
+     },
+     "at": 0.5,
+     "pop": false
+    },
+    {
+     "type": "ripple",
+     "x": 740,
+     "y": 1170,
+     "size": 560
+    },
+    {
+     "type": "hen",
+     "x": 260,
+     "y": 1180,
+     "size": 340,
+     "opts": {
+      "eye": "sad"
+     }
+    },
+    {
+     "type": "chick",
+     "x": 440,
+     "y": 1260,
+     "size": 160,
+     "opts": {
+      "eye": "happy"
+     }
+    },
+    {
+     "type": "chip",
+     "icon": "heart",
+     "label": "மனசு",
+     "x": 740,
+     "y": 860,
+     "at": 0.62
+    }
+   ]
+  },
+  {
+   "bg": "doorstep",
+   "chars": [
+    {
+     "who": "anna",
+     "x": 300
+    },
+    {
+     "who": "boy",
+     "x": 460
+    },
+    {
+     "who": "stranger",
+     "x": 820
+    }
+   ],
+   "lines": [
+    {
+     "text": "நம்ம வாழ்க்கையிலயும், சிலரை அவங்க {தோற்றத்தை} வச்சு எடை போடுறோம்.",
+     "audio": [
+      10,
+      0.0,
+      4.56
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "dots",
+     "x": 300,
+     "y": 560,
+     "size": 180,
+     "at": 0.4
+    }
+   ]
+  },
+  {
+   "bg": "doorstep_rain",
+   "chars": [
+    {
+     "who": "boy",
+     "x": 560
+    },
+    {
+     "who": "stranger_kind",
+     "x": 790
+    }
+   ],
+   "lines": [
+    {
+     "text": "ஆனா {கஷ்டம்} வரும்போது தான், யாரோட {மனசு} உண்மையானதுனு தெரியும்.",
+     "audio": [
+      11,
+      0.0,
+      4.38
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "umbrella",
+     "x": 665,
+     "y": 815,
+     "size": 420,
+     "opts": {
+      "stick": 590
+     },
+     "at": 0.35,
+     "move": [
+      0,
+      20,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "bg": "doorstep",
+   "chars": [
+    {
+     "who": "anna",
+     "x": 260
+    },
+    {
+     "who": "boy",
+     "x": 520
+    },
+    {
+     "who": "stranger_kind",
+     "x": 800
+    }
+   ],
+   "lines": [
+    {
+     "text": "அதனால, தோற்றத்தை வச்சு யாரையும் {தீர்மானிக்காதீங்க!}",
+     "audio": [
+      12,
+      0.0,
+      3.52
+     ]
+    }
+   ],
+   "props": [
+    {
+     "type": "chip",
+     "icon": "heart",
+     "label": "மனசு",
+     "x": 520,
+     "y": 560,
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "outro": true,
+   "bg": "outro",
+   "lines": [
+    {
+     "text": "இந்த கதை பிடிச்சிருந்தா {ஷேர் பண்ணுங்க!} {பிரேக்கிங் டிஜிட்டல் தமிழை} ஃபாலோ பண்ணுங்க!",
+     "audio": [
+      13,
+      0.0,
+      5.48
+     ]
+    }
+   ]
+  }
+ ]
+}
